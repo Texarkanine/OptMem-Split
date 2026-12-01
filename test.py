@@ -123,14 +123,15 @@ def run(*args, store=None):
 
 def nap_id(out):
     """The block id from the command a nap prompt offers."""
-    m = re.search(r"memo nap (\d+)-(\d+)", out)
+    m = re.search(r'memo(?:\.cmd)?"? nap (\d+)-(\d+)', out)
     return "%s-%s" % m.groups() if m else None
 
 
 def offered(out):
     """The line offering a command. Every command handed to an agent must be
     an order, not a label: `Run: memo ...`, never `next: memo ...`."""
-    return [l for l in out.splitlines() if "memo nap " in l or "memo wake " in l]
+    return [l for l in out.splitlines()
+            if re.search(r'memo(?:\.cmd)?"? (?:nap|wake) ', l)]
 
 
 # the real entry point still has to work: shebang, argv parsing, exit code
@@ -151,10 +152,11 @@ check(not os.path.exists(d + "-typo"), "a missing MEMORY_DIR was created")
 # prints the paste block, and is idempotent
 fresh = {k: v for k, v in os.environ.items() if k != "MEMORY_DIR"}
 fresh["HOME"] = tempfile.mkdtemp()
+fresh["USERPROFILE"] = fresh["HOME"]
 fresh["XDG_DATA_HOME"] = os.path.join(fresh["HOME"], ".local", "share")
 noenv = subprocess.run(memo + ["wake"], capture_output=True, text=True, env=fresh)
 check(noenv.returncode == 0 and "No global memory yet" in noenv.stdout
-      and "memo init" in noenv.stdout,
+      and re.search(r'memo(?:\.cmd)?"? init', noenv.stdout),
       "with no global memory, wake must still work and point at init:\n"
       + noenv.stdout + noenv.stderr)
 init = subprocess.run(memo + ["init"], capture_output=True, text=True, env=fresh)
@@ -298,7 +300,7 @@ lines = [l for p in parts for l in p]
 check(len(lines) == WAKE_LINES, "woke with %d lines, want %d" % (len(lines), WAKE_LINES))
 check(lines[-1].startswith("#%d " % (N - 1)), "newest memory not last / not raw")
 check(lines[0].startswith("#0-"), "oldest line should be a summary block")
-check(re.search(r"Run: \S*memo wake 2", run("wake").stdout),
+check(re.search(r'Run: .+memo(?:\.cmd)?"? wake 2', run("wake").stdout),
       "part 1 must ORDER the next command, not label it")
 check("You are awake." in run("wake", str(len(parts))).stdout,
       "last part must say it is last")
@@ -372,7 +374,8 @@ check(run("zoom", "9-3").returncode == 1, "zoom accepted a backwards range")
 check(run("zoom").returncode == 1, "zoom with no id must show usage")
 r = run("zoom", "1048576-2097151")
 check(r.returncode == 1 and "beyond the memory" in r.stderr
-      and "memo wake" in r.stderr, "zoom past the end must name a way back")
+      and re.search(r'memo(?:\.cmd)?"? wake', r.stderr),
+      "zoom past the end must name a way back")
 
 
 def treesize():
@@ -895,6 +898,105 @@ check(open(os.path.join(plain_xdg, "optmem", cli.path_slug(plain), "LOG.txt")).r
 
 for leftover in (fs, relink_xdg, clash_xdg, both_xdg, dangling_xdg, plain_xdg):
     shutil.rmtree(leftover)
+
+# ---- Windows invoker and installer checks -----------------------------
+
+# Cross-platform invoker() unit checks (run on both POSIX and Windows via ntpath)
+check(cli.invoker("/opt/memo", is_win=False) == cli.pretty("/opt/memo"),
+      "POSIX invoker changed")
+check(cli.invoker(r"C:\Users\alice\.optmem\memo", is_win=True,
+                  exists=lambda p: p.endswith(".cmd"), path=ntpath)
+      == r"C:\Users\alice\.optmem\memo.cmd",
+      "Windows invoker did not prefer sibling memo.cmd")
+check(cli.invoker(r"C:\Users\Jane Doe\.optmem\memo", is_win=True,
+                  exists=lambda p: p.endswith(".cmd"),
+                  which=lambda n: r"C:\Python312\python.exe" if n == "python" else None,
+                  path=ntpath)
+      == r'python "C:\Users\Jane Doe\.optmem\memo"',
+      "Windows invoker did not fall back to python when shim path has spaces")
+check(cli.invoker(r"C:\OptMem-Split\memo", is_win=True,
+                  exists=lambda _: False,
+                  which=lambda n: (
+                      r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\python.exe"
+                      if n in ("python", "python3")
+                      else r"C:\Windows\py.exe"
+                  ),
+                  path=ntpath)
+      == r"py -3 C:\OptMem-Split\memo",
+      "Windows invoker did not skip WindowsApps stub and pick py -3")
+check(cli.invoker(r"C:\OptMem-Split\memo", is_win=True,
+                  exists=lambda _: False,
+                  which=lambda _: None,
+                  executable=r"C:\Python314\python.exe",
+                  path=ntpath)
+      == r"C:\Python314\python.exe C:\OptMem-Split\memo",
+      "Windows invoker did not fall back to sys.executable when PATH is empty")
+
+# End-to-end installer check on native Windows (install.ps1 + memo.cmd shim)
+if os.name == "nt":
+    import http.server
+    import threading
+
+    class _MemoHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            data = open(MEMO, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MemoHandler)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    ps_home = tempfile.mkdtemp(prefix="optmem-ps-home-")
+    try:
+        ps_env = {k: v for k, v in os.environ.items() if k != "MEMORY_DIR"}
+        ps_env["USERPROFILE"] = ps_home
+        ps_env["HOME"] = ps_home
+        ps_env["XDG_DATA_HOME"] = os.path.join(ps_home, ".local", "share")
+        ps_env["OPTMEM_URL"] = "http://127.0.0.1:%d/memo" % port
+        ps_bin = shutil.which("pwsh") or shutil.which("powershell")
+        inst = subprocess.run(
+            [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", os.path.join(HERE, "install.ps1")],
+            env=ps_env, capture_output=True, text=True,
+        )
+        check(inst.returncode == 0 and "## Memory" in inst.stdout,
+              "install.ps1 failed:\n" + inst.stdout + inst.stderr)
+        shim_path = os.path.join(ps_home, ".optmem", "memo.cmd")
+        check(os.path.isfile(os.path.join(ps_home, ".optmem", "memo")),
+              "install.ps1 did not install memo")
+        check(os.path.isfile(shim_path), "install.ps1 did not create memo.cmd")
+        raw_shim = open(shim_path, "rb").read()
+        check(not raw_shim.startswith(b"\xef\xbb\xbf"),
+              "memo.cmd must not start with a UTF-8 BOM")
+        if " " not in shim_path:
+            check(shim_path in inst.stdout,
+                  "install.ps1 prompt did not name memo.cmd:\n" + inst.stdout)
+        # Shim must run with minimal PATH and propagate both 0 and non-zero exit codes
+        shim_bare = dict(ps_env, PATH=os.environ.get("SystemRoot", r"C:\Windows") + r"\System32")
+        w = subprocess.run([shim_path, "wake"], env=shim_bare, capture_output=True, text=True)
+        check(w.returncode == 0 and "You are awake." in w.stdout,
+              "memo.cmd wake failed:\n" + w.stdout + w.stderr)
+        bad_z = subprocess.run([shim_path, "zoom", "99999-100000"], env=shim_bare,
+                               capture_output=True, text=True)
+        check(bad_z.returncode == 1,
+              "memo.cmd swallowed non-zero exit code: %d" % bad_z.returncode)
+        # Re-running install.ps1 must be idempotent
+        inst2 = subprocess.run(
+            [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", os.path.join(HERE, "install.ps1")],
+            env=ps_env, capture_output=True, text=True,
+        )
+        check(inst2.returncode == 0 and "Found" in inst2.stdout,
+              "re-running install.ps1 was not idempotent:\n" + inst2.stdout + inst2.stderr)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(ps_home, ignore_errors=True)
 
 print("\n%d passed, %d failed" % (ok, fail))
 sys.exit(1 if fail else 0)

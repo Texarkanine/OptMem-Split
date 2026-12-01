@@ -2,7 +2,7 @@
 
 ## How This System Works
 
-The product is one Python file (`memo`) plus an installer that drops it at `~/.optmem/memo`. Every command that the tool prints names itself (`pretty(__file__)`) so those commands still run when nothing is on PATH.
+The product is one Python file (`memo`) plus installers (`install.sh` and `install.ps1`) that drop it at `~/.optmem/memo` (plus `~/.optmem/memo.cmd` on Windows). Every command that the tool prints names itself via `invoker()` (`pretty(__file__)` on POSIX; `memo.cmd` or `<python> <path>` on Windows) so those commands still run when nothing is on PATH.
 
 There are two kinds of store. The global one lives at `~/.optmem/memory` and is created only by `memo init`. Project stores live under `$XDG_DATA_HOME/optmem` (default `~/.local/share/optmem`), keyed by the git origin reduced to `owner/repo`, falling back to the checkout or cwd path. `$MEMORY_DIR` overrides both and skips scoping.
 

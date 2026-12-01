@@ -8,15 +8,23 @@ This fork of [VictorTaelin/OptMem](https://github.com/VictorTaelin/OptMem) flips
 
 ## Install
 
+macOS / Linux (and Git Bash / WSL):
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Texarkanine/OptMem-Split/main.split/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/Texarkanine/OptMem-Split/main.split/install.ps1 | iex
 ```
 
 It prints a `## Memory` block. Paste that at the top of your agent's
 `AGENTS.md` (or `CLAUDE.md`), and you are done. Run the same line again to
 update.
 
-The tool lands at `~/.optmem/memo`; put `~/.optmem` on `PATH` to type `memo`.
+The tool lands at `~/.optmem/memo` (plus `~/.optmem/memo.cmd` on Windows); put `~/.optmem` on `PATH` to type `memo`.
 
 ## Commands
 
@@ -52,6 +60,7 @@ use `--global` only for what would still be true tomorrow in a repository you ha
 ```
 ~/.optmem/
   memo              the tool: one file of Python 3, no dependencies
+  memo.cmd          Windows shim created by the installer (PowerShell / cmd.exe)
   memory/           the global memory (create with `memo init`)
     LOG.txt         every memory, one per line, append-only, never edited
     TREE/           the summaries: a cache, rebuildable from the log alone
@@ -81,7 +90,10 @@ Set `$MEMORY_DIR` to pin a single store and skip scoping — a synced folder, a 
 
 ## The prompt
 
-This is what the installer prints, and the whole of the integration.
+This is what the installer prints, and the whole of the integration. On
+Windows the installer substitutes `C:\Users\<you>\.optmem\memo.cmd` (or
+`python "C:\Users\<you>\.optmem\memo"` if your username contains spaces) and
+`~\.optmem\memory` — paste what the installer prints.
 
 ```markdown
 ## Memory

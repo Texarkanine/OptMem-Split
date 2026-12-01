@@ -27,6 +27,7 @@ except ImportError:
     fcntl = None  # Windows has no fcntl; we fall back to msvcrt below
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import deque
@@ -46,11 +47,38 @@ def pretty(p):
     return "~" + p[len(home):] if p.startswith(home + os.sep) else p
 
 
+def _win_python(which=shutil.which, executable=None, path=os.path):
+    """A Python 3 launcher that runs in both cmd.exe and PowerShell."""
+    for name, cmd in (("python", "python"), ("python3", "python3"), ("py", "py -3")):
+        found = which(name)
+        if found and "\\microsoft\\windowsapps\\" not in path.normcase(found):
+            return cmd
+    exe = executable if executable is not None else sys.executable
+    return '"%s"' % exe if " " in exe else exe
+
+
+def invoker(script=None, is_win=None, exists=os.path.isfile, which=shutil.which,
+            executable=None, path=os.path):
+    """Command prefix that actually runs this tool on the current OS."""
+    if script is None:
+        script = __file__
+    if is_win is None:
+        is_win = os.name == "nt"
+    if not is_win:
+        return pretty(script)
+    abs_script = path.abspath(script)
+    shim = abs_script + ".cmd"
+    if exists(shim) and " " not in shim:
+        return shim
+    target = '"%s"' % abs_script if " " in abs_script else abs_script
+    return "%s %s" % (_win_python(which=which, executable=executable, path=path), target)
+
+
 # Every command this tool prints has to RUN. After `curl | sh` nothing is on
 # PATH, so a bare `memo nap 0-1 "..."` would not: the tool names itself. It
 # also names the SCOPE it is speaking for, so a prompt printed while reading
 # the global memory says `--global` and lands back where it came from.
-ME = pretty(__file__)
+ME = invoker()
 
 # The memory that follows you everywhere, as opposed to the one per project.
 GLOBAL = "~/.optmem/memory"
@@ -644,13 +672,13 @@ def cmd_init(d, args):
         print("Created %s: this machine's memory, one identity, forever." % pretty(d))
     else:
         print("Found %s: %s." % (pretty(d), plural(log_len(d), "memory")))
-    print("Sizes live in %s/config; the defaults are fine." % pretty(d))
+    print("Sizes live in %s; the defaults are fine." % pretty(os.path.join(d, "config")))
     print()
     print("Paste this at the top of your agent's AGENTS.md (or CLAUDE.md), done:")
     print()
     # Not ME: the block is pasted once and read in every project, so the
     # commands in it must be the unscoped ones.
-    print(TEMPLATE.format(memo=pretty(__file__), data=pretty(d),
+    print(TEMPLATE.format(memo=invoker(), data=pretty(d),
                           chars=ENTRY_CHARS).rstrip())
 
 
@@ -766,7 +794,7 @@ def wake_both(args):
         # Not fatal -- this project can still remember. But nothing here will
         # follow the user anywhere until the global memory exists.
         print("No global memory yet; only this project will be remembered.\n"
-              "To create one, run: %s init\n" % pretty(__file__))
+              "To create one, run: %s init\n" % invoker())
     d = store()
     config(d)
     print("== Project memory: %s ==" % pretty(d))
@@ -958,7 +986,7 @@ def main():
         # Named here and nowhere else: every command this tool prints comes
         # back to the memory it was printed from.
         ME += " --global"
-    usage = __doc__.strip().format(memo=pretty(__file__))
+    usage = __doc__.strip().format(memo=invoker())
     if not argv:
         print(usage)
         sys.exit(0)
