@@ -181,6 +181,16 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Previous cycle
     - Level 2, reflect complete, not archived. This cycle is a rework of the same task. Complexity for this cycle is classified next.
 
+## 2026-12-17 - COMPLEXITY-ANALYSIS - COMPLETE
+
+* Work completed
+    - Classified the rework as Level 2 (Simple Enhancement).
+* Decisions made
+    - Bug-fix path in the decision tree. The change touches the printed command token in `memo` and the home isolation in `test.py`, plus the system-patterns sentence that describes that token. That is more than a one-line fix and less than a new feature.
+    - Paging is out of scope. No approach choice remains for the token: it is the word `memo`.
+* Insights
+    - A Level 1 label would hide the test-contract change. The suite currently requires printed orders to run with `PATH=/usr/bin:/bin` because the token is an absolute path. Switching the token retires that assertion.
+
 
 
 
