@@ -36,3 +36,34 @@ Pass 1 QA caught two defects in the new re-entrancy test (`zoom 1048576-2097151`
 ### Million-Dollar Question
 
 If multi-store `wake_both` and in-process test execution had been foundational from the start, `memo` would carry a small immutable per-invocation context (`me`, `scope_global`, `knobs`, `env`) rather than six mutable module globals, and `check_printed_commands()` would scan directly for `exe` rather than five hardcoded English wrapper prefixes. Both are worth considering alongside [issue #8](https://github.com/Texarkanine/OptMem-Split/issues/8) rather than expanding PR #7.
+
+# Reflection: command token and Windows home
+
+## Summary
+
+Printed orders now use the word `memo`, and `test.py` keeps `USERPROFILE` on the same temporary home as `HOME`. Linux suite: 109367 passed, 0 failed. QA passed.
+
+## Requirements vs Outcome
+
+The command word, the scope flags, and the store-path folding landed as specified. `USERPROFILE` is set at startup, in `invoke()`, and in the subprocess envs that replace `HOME`. Wake paging was not changed. The Windows run did not create `S:\Users\Austin\.optmem`. It also did not finish: `os.symlink` needs a privilege this process does not have, and two older checks expect POSIX strerror and `chmod` behavior.
+
+## Plan Accuracy
+
+The first preflight failed on three gaps: `bare_env` still stripped `PATH`, `memo.cmd` would have echoed, and the zoom assertion was filed under the wrong test. The revised plan built straight through. QA found nothing to rework.
+
+## Build & QA Observations
+
+The red runs failed on the script path, then on `USERPROFILE`, then went green. A blanket replace of `~/.optmem/memo` in `README.md` also rewrote `~/.optmem/memory`. Those store paths were restored before commit.
+
+## Insights
+
+### Technical
+- On Windows, `os.path.expanduser("~")` uses `USERPROFILE`, not `HOME`. A test that only sets `HOME` can write the real profile.
+- The string `~/.optmem/memo` is a prefix of `~/.optmem/memory`.
+
+### Process
+- A native Windows run from WSL is enough to prove the profile was not touched, and not enough to finish this suite. Symlink creation and `chmod 0` are separate, older gaps.
+
+### Million-Dollar Question
+
+If `memo` on `PATH` had been the contract from the start, `ME` would have been the word `memo` and the suite would never have grown a minimal-`PATH` execution test. The absolute path was solving an install step the instructions already assign to the operator.

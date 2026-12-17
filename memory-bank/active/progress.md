@@ -272,6 +272,16 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Insights
     - Centralizing `CMD = "memo"` in `memo` eliminated script path leaking without touching `pretty()` path-folding on store directories.
 
+## 2026-12-17 - REFLECT - COMPLETE
+
+* Work completed
+    - Appended the command-token cycle to `memory-bank/active/reflection/reflection-slobac-branch-remediation.md`.
+    - Reconciled persistent files: `systemPatterns.md` and `techContext.md` already match the build. `productContext.md` does not state the command token, and this task did not change who the product is for.
+* Decisions made
+    - Left wake paging on issue #6. Left the unfinished Windows suite as a recorded limit, not a follow-up fix in this task.
+* Insights
+    - `~/.optmem/memo` is a prefix of `~/.optmem/memory`. A replace of the command path has to be exact.
+
 
 
 
