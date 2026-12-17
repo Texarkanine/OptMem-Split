@@ -223,6 +223,20 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Insights
     - The absent-`HOME` branch in `invoke` is part of the plan. A spy with `env={}` covers it on POSIX.
 
+## 2026-12-17 - BUILD - COMPLETE
+
+* Work completed
+    - `ME`, `wake_cmd()`, usage, and `TEMPLATE` use `CMD = "memo"`. `pretty()` remains on store paths.
+    - `test.py` pairs `USERPROFILE` with the temp `HOME`, and runs printed orders from a temp bin on `PATH`.
+    - `python3 test.py`: 109367 passed, 0 failed. `py_compile` passed.
+    - Windows Python 3.13 from a Windows path did not create `S:\Users\Austin\.optmem`. The suite then hit pre-existing Windows failures (`os.symlink` privilege, strerror text, `chmod 0`) and stopped.
+    - Updated `systemPatterns.md`, `techContext.md`, `README.md`, and PR #7's body.
+* Decisions made
+    - One `CMD` constant. Temp bin lives under `TEST_HOME`. No `home_env()` helper.
+    - Left the Windows strerror, `chmod`, and symlink failures alone.
+* Insights
+    - A global replace of `~/.optmem/memo` also rewrites `~/.optmem/memory`, because `memo` is a prefix of `memory`. The store paths in `README.md` were put back.
+
 ## 2026-12-17 - PREFLIGHT - COMPLETE
 
 * Work completed

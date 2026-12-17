@@ -96,5 +96,5 @@ No new technology - validation not required. Windows Python 3.13 is already at `
 - [x] Technology validation complete
 - [x] Pre-Mortem complete
 - [x] Preflight
-- [ ] Build
+- [x] Build
 - [ ] QA

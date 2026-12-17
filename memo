@@ -49,11 +49,12 @@ def pretty(p):
     return "~" + p[len(home):] if p.startswith(home + os.sep) else p
 
 
-# Every command this tool prints has to RUN. After `curl | sh` nothing is on
-# PATH, so a bare `memo nap 0-1 "..."` would not: the tool names itself. It
-# also names the SCOPE it is speaking for, so a prompt printed while reading
-# the global memory says `--global` and lands back where it came from.
-ME = pretty(__file__)
+# Every command this tool prints has to RUN. Setup puts `memo` on PATH, so
+# the printed word is `memo`, not this file's path. The word also names the
+# SCOPE it is speaking for, so a prompt printed while reading the global
+# memory says `--global` and lands back where it came from.
+CMD = "memo"
+ME = CMD
 
 # The memory that follows you everywhere, as opposed to the one per project.
 GLOBAL = "~/.optmem/memory"
@@ -200,7 +201,7 @@ def scope_dir():
 
 def wake_cmd():
     """How to invoke `wake` for the current scope: bare for project, --global for global."""
-    return pretty(__file__) + (" --global" if SCOPE_GLOBAL else "")
+    return CMD + (" --global" if SCOPE_GLOBAL else "")
 
 
 def global_dir():
@@ -661,7 +662,7 @@ def cmd_init(d, args):
     print()
     # Not ME: the block is pasted once and read in every project, so the
     # commands in it must be the unscoped ones.
-    print(TEMPLATE.format(memo=pretty(__file__), data=pretty(d),
+    print(TEMPLATE.format(memo=CMD, data=pretty(d),
                           chars=ENTRY_CHARS).rstrip())
 
 
@@ -781,7 +782,7 @@ def wake_both(args):
         # Not fatal -- this project can still remember. But nothing here will
         # follow the user anywhere until the global memory exists.
         print("No global memory yet; only this project will be remembered.\n"
-              "To create one, run: %s init\n" % pretty(__file__))
+              "To create one, run: %s init\n" % CMD)
     ME = base + " --here"
     try:
         d = store()
@@ -973,12 +974,12 @@ def main(argv=None):
     """CLI entry point; accepts an explicit argv list for in-process callers
     or falls back to sys.argv[1:] when invoked as a script."""
     global SCOPE_GLOBAL, ME
-    ME = pretty(__file__)
+    ME = CMD
     SCOPE_GLOBAL = False
     for k, (default, _) in KNOBS.items():
         globals()[k] = default
     raw = sys.argv[1:] if argv is None else list(argv)
-    usage = __doc__.strip().format(memo=pretty(__file__))
+    usage = __doc__.strip().format(memo=CMD)
     if "-h" in raw or "--help" in raw:
         print(usage)
         sys.exit(0)
@@ -999,7 +1000,7 @@ def main(argv=None):
         # a scope flag because error messages print `<memo> --global init`.
         if cmd == "init":
             SCOPE_GLOBAL = True
-            ME = pretty(__file__) + " --global"
+            ME = CMD + " --global"
             cmd_init(global_dir(), argv[1:])
             return
         if cmd == "wake":

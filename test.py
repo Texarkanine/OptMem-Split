@@ -18,17 +18,26 @@ import sys
 import tempfile
 from importlib.machinery import SourceFileLoader
 
-# Isolate HOME and XDG_DATA_HOME before importing memo or running any
-# command so test.py never reads or writes a real user or project store.
+# Isolate HOME, USERPROFILE, and XDG_DATA_HOME before importing memo or
+# running any command so test.py never reads or writes a real user or
+# project store. Windows expanduser reads USERPROFILE, not HOME.
 TEST_HOME = tempfile.mkdtemp(prefix="optmem-test-home-")
 TEST_XDG = os.path.join(TEST_HOME, ".local", "share")
 os.environ["HOME"] = TEST_HOME
+os.environ["USERPROFILE"] = TEST_HOME
 os.environ["XDG_DATA_HOME"] = TEST_XDG
 os.environ.pop("MEMORY_DIR", None)
 atexit.register(shutil.rmtree, TEST_HOME, True)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 MEMO = os.path.join(HERE, "memo")
+BIN = os.path.join(TEST_HOME, "bin")
+os.makedirs(BIN)
+shutil.copy(MEMO, os.path.join(BIN, "memo"))
+os.chmod(os.path.join(BIN, "memo"), 0o755)
+with open(os.path.join(BIN, "memo.cmd"), "w") as cmd:
+    cmd.write('@\"%s\" \"%%~dp0memo\" %%*\n' % sys.executable)
+PATH_WITH_MEMO = BIN + os.pathsep + os.environ.get("PATH", "")
 cli = SourceFileLoader("memo_cli", MEMO).load_module()
 cover = cli.cover
 
@@ -60,6 +69,10 @@ def check(cond, msg):
     else:
         fail += 1
         print("FAIL: " + msg)
+
+
+check(os.environ.get("USERPROFILE") == TEST_HOME,
+      "USERPROFILE was not the temp home at startup")
 
 
 # ---- pure block math -------------------------------------------------
@@ -119,7 +132,7 @@ def check_printed_commands(text):
     repeat identical assertions."""
     if not text or "## Memory" in text or "OptMem: a permanent" in text:
         return
-    exe = cli.pretty(MEMO)
+    exe = "memo"
     for line in text.splitlines():
         m = re.search(
             r"(?:Run: |usage: |To create one, run: |Record the first with: |then run )(.+)$",
@@ -168,12 +181,14 @@ def invoke(args, env=None, cwd=None):
     old_cwd = os.getcwd() if cwd is not None else None
     old_env = None
     if env is not None:
-        old_env = {k: os.environ.get(k) for k in ("HOME", "XDG_DATA_HOME", "MEMORY_DIR")}
-        for k in old_env:
+        old_env = {k: os.environ.get(k) for k in
+                   ("HOME", "XDG_DATA_HOME", "MEMORY_DIR", "USERPROFILE")}
+        for k in ("HOME", "XDG_DATA_HOME", "MEMORY_DIR"):
             if k in env:
                 os.environ[k] = env[k]
             else:
                 os.environ.pop(k, None)
+        os.environ["USERPROFILE"] = env["HOME"] if "HOME" in env else TEST_HOME
     out, err, code = io.StringIO(), io.StringIO(), 0
     try:
         if cwd is not None:
@@ -196,6 +211,33 @@ def invoke(args, env=None, cwd=None):
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+
+_real_main = cli.main
+
+
+def _spy_main(argv=None):
+    _spy_seen["during"] = os.environ.get("USERPROFILE")
+    return _real_main(argv)
+
+
+_spy_seen = {}
+cli.main = _spy_main
+try:
+    _spy_home = os.path.join(TEST_HOME, "spy-home")
+    os.makedirs(_spy_home)
+    invoke(["-h"], env={"HOME": _spy_home,
+                        "XDG_DATA_HOME": os.path.join(_spy_home, "xdg")})
+    check(_spy_seen.get("during") == _spy_home,
+          "invoke did not set USERPROFILE from HOME: %r" % _spy_seen)
+    check(os.environ.get("USERPROFILE") == TEST_HOME,
+          "invoke did not restore USERPROFILE")
+    _spy_seen.clear()
+    invoke(["-h"], env={})
+    check(_spy_seen.get("during") == TEST_HOME,
+          "invoke with no HOME left USERPROFILE unset: %r" % _spy_seen)
+finally:
+    cli.main = _real_main
 
 
 def run(*args, store=None, scope="--global"):
@@ -239,6 +281,7 @@ check(not os.path.exists(d + "-typo"), "a missing MEMORY_DIR was created")
 # prints the paste block, and is idempotent
 fresh = {k: v for k, v in os.environ.items() if k != "MEMORY_DIR"}
 fresh["HOME"] = tempfile.mkdtemp()
+fresh["USERPROFILE"] = fresh["HOME"]
 fresh["XDG_DATA_HOME"] = os.path.join(fresh["HOME"], ".local", "share")
 noenv = subprocess.run(memo + ["wake"], capture_output=True, text=True, env=fresh)
 check(noenv.returncode == 0 and "No global memory yet" in noenv.stdout
@@ -248,6 +291,9 @@ check(noenv.returncode == 0 and "No global memory yet" in noenv.stdout
 init = subprocess.run(memo + ["init"], capture_output=True, text=True, env=fresh)
 check(init.returncode == 0 and "## Memory" in init.stdout
       and "You are a" in init.stdout, "init must print the AGENTS.md block")
+check("memo wake" in init.stdout and "memo note --here" in init.stdout
+      and cli.pretty(MEMO) not in init.stdout,
+      "init setup block did not name the command memo:\n" + init.stdout)
 check(os.path.exists(os.path.join(fresh["HOME"], ".optmem", "memory", "config")),
       "init must create ~/.optmem/memory with its config")
 again = subprocess.run(memo + ["init"], capture_output=True, text=True, env=fresh)
@@ -257,19 +303,19 @@ check(woke.returncode == 0 and "You are awake." in woke.stdout,
       "after init, wake must work with zero configuration")
 
 # Every command the tool prints must RUN on the machine it printed it on.
-# `curl | sh` puts nothing on PATH, so a bare `memo nap ...` would not: the
-# whole loop (note -> merge prompt -> nap) dies on `command not found`.
-bare = dict(fresh, PATH="/usr/bin:/bin")
+# Setup puts `memo` on PATH. The printed word is `memo`, not the script path.
+bare = dict(fresh, PATH=PATH_WITH_MEMO)
 subprocess.run(memo + ["note", "--here", "the first thing that happened"], env=bare,
                capture_output=True)
 asked = subprocess.run(memo + ["note", "--here", "the second thing that happened"],
                        env=bare, capture_output=True, text=True)
 order = [l[5:] for l in asked.stdout.splitlines() if l.startswith("Run: ")]
-check(len(order) == 1, "note did not order a compression: " + asked.stdout)
+check(len(order) == 1 and order[0].startswith("memo "),
+      "note did not order a memo compression: " + asked.stdout)
 obeyed = subprocess.run(order[0].replace('"<your line>"', '"both things"'),
                         shell=True, env=bare, capture_output=True, text=True)
 check(obeyed.returncode == 0 and "saved" in obeyed.stdout,
-      "the order the tool printed does not run with nothing on PATH: %r -> %s"
+      "the printed memo order did not run: %r -> %s"
       % (order[0], obeyed.stderr.strip()))
 
 # a size written by hand into `config` must not brick the tool with a
@@ -1216,7 +1262,8 @@ def test_store_routing():
         r3 = run("zoom", store=s2)
         check(r3.returncode == 1
               and "--global --global" not in r3.stderr
-              and ("usage: %s --global zoom <lo>-<hi>" % cli.pretty(MEMO)) in r3.stderr,
+              and "usage: memo --global zoom <lo>-<hi>" in r3.stderr
+              and cli.pretty(MEMO) not in r3.stderr,
               "cli.main(argv) duplicated --global in ME:\n" + r3.stderr)
     finally:
         shutil.rmtree(base)
@@ -1230,7 +1277,7 @@ def test_wake_and_printed_commands():
     project note/nap/forget hints, keeps paging and wake-again lines bare (no
     --here), prints --global on global hints/paging; zoom past end uses bare
     wake for --here and --global wake for --global; printed nap commands execute
-    as printed with PATH=/usr/bin:/bin."""
+    as printed when `memo` is on PATH."""
     base = tempfile.mkdtemp(prefix="optmem-wake-commands-")
     try:
         xdg_dir = os.path.join(base, "xdg")
@@ -1242,7 +1289,7 @@ def test_wake_and_printed_commands():
 
         proj_store = os.path.join(xdg_dir, "optmem", "repo", "demo", "printed-cmds")
         # wake never takes --here (alone or paired with --global)
-        exe = cli.pretty(MEMO)
+        exe = "memo"
         for bad_wake in (["wake", "--here"], ["--here", "--global", "wake"]):
             rw = invoke(bad_wake, env, cwd=fresh_repo)
             check(rw.returncode == 1 and not rw.stdout
@@ -1257,18 +1304,20 @@ def test_wake_and_printed_commands():
         # Empty bare wake: global half hints --global note, project half hints --here note
         empty_w = invoke(["wake"], env, cwd=fresh_repo)
         check(empty_w.returncode == 0
-              and "--global note" in empty_w.stdout
-              and "--here note" in empty_w.stdout,
+              and "memo --global note" in empty_w.stdout
+              and "memo --here note" in empty_w.stdout
+              and cli.pretty(MEMO) not in empty_w.stdout,
               "empty bare wake hints missing scopes:\n" + empty_w.stdout)
 
-        # Printed nap commands from both scopes run as printed with minimal PATH
-        bare_env = dict(os.environ, HOME=base, XDG_DATA_HOME=xdg_dir,
-                        MEMORY_DIR=g_dir, PATH="/usr/bin:/bin")
+        # Printed nap commands from both scopes run as printed when memo is on PATH
+        bare_env = dict(os.environ, HOME=base, USERPROFILE=base, XDG_DATA_HOME=xdg_dir,
+                        MEMORY_DIR=g_dir, PATH=PATH_WITH_MEMO)
         invoke(["note", "--here", "p0"], env, cwd=fresh_repo)
         p_asked = invoke(["note", "--here", "p1"], env, cwd=fresh_repo)
         p_order = [l[5:] for l in p_asked.stdout.splitlines() if l.startswith("Run: ")]
-        check(len(p_order) == 1 and "--here nap 0-1" in p_order[0],
-              "project note did not print --here nap order: " + p_asked.stdout)
+        check(len(p_order) == 1 and p_order[0].startswith("memo ")
+              and "--here nap 0-1" in p_order[0],
+              "project note did not print memo --here nap order: " + p_asked.stdout)
         p_run = subprocess.run(p_order[0].replace('"<your line>"', '"p0 and p1"'),
                                shell=True, cwd=fresh_repo, env=bare_env,
                                capture_output=True, text=True)
@@ -1394,7 +1443,9 @@ def test_cli_help():
         for args in help_cases:
             r = invoke(args, env, cwd=repo_dir)
             check(r.returncode == 0 and not r.stderr
-                  and "OptMem:" in r.stdout,
+                  and "OptMem:" in r.stdout
+                  and "memo wake" in r.stdout
+                  and cli.pretty(MEMO) not in r.stdout,
                   "help invocation %r failed: rc=%d out=%r err=%r"
                   % (args, r.returncode, r.stdout, r.stderr))
             check(not os.path.exists(xdg_dir),

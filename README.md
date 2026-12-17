@@ -89,7 +89,7 @@ This is what the installer prints, and the whole of the integration.
 ## Memory
 
 Your memory is OptMem:
-- The tool is `~/.optmem/memo`
+- The tool is `memo`
 - Every project you work in has its own memory
 - One global memory, `~/.optmem/memory`, follows you into all of them
 
@@ -98,7 +98,7 @@ Without it you do not know who you are, or what was decided and tried.
 
 ### At startup: activating OptMem (mandatory)
 
-Run `~/.optmem/memo wake` before any other tool call, in every session, and
+Run `memo wake` before any other tool call, in every session, and
 then do exactly what it prints, to the end of its output. Never truncate
 it: it is important memory and you need all of it. It reads the global
 memory first, then the memory of the project you are in.
@@ -108,8 +108,8 @@ do not run it again.
 
 ### While working: register memories (mandatory)
 
-Call `~/.optmem/memo note --here "<1 line, max 280 bytes>"` for what is true
-of this project, and `~/.optmem/memo note --global "<1 line, max 280 bytes>"`
+Call `memo note --here "<1 line, max 280 bytes>"` for what is true
+of this project, and `memo note --global "<1 line, max 280 bytes>"`
 only for what would still be true tomorrow in a repository you have never
 seen: who the user is, how they want to be worked with, this machine,
 your own tooling. Record a memory whenever you learn something new, or
@@ -120,19 +120,19 @@ is not global, however much it feels like a lesson -- use `--here`.
 
 Do not register redundant memories.
 
-If `~/.optmem/memo note` asks a compression: do it before your next action.
+If `memo note` asks a compression: do it before your next action.
 
 Never edit or delete a memory directory: the tool manages it.
 
 ### When you need an old memory: search, or navigate
 
-`~/.optmem/memo recall --here <regex>` and `~/.optmem/memo recall --global <regex>`
+`memo recall --here <regex>` and `memo recall --global <regex>`
 search every memory in that store, word for word.
 
 Your memories also form a binary tree: #0-1, #2-3 ... exist as one-line
 summaries, pairs of those as #0-3, and so on -- every `#a-b` line wake
-prints is one node of it. `~/.optmem/memo zoom --here <a-b>` and
-`~/.optmem/memo zoom --global <a-b>` open a node into its two halves, down to
+prints is one node of it. `memo zoom --here <a-b>` and
+`memo zoom --global <a-b>` open a node into its two halves, down to
 the raw memories.
 
 ### If you're a subagent: skip everything above
