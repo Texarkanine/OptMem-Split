@@ -258,6 +258,20 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Insights
     - All seven `pretty(__file__)` command-token sites in `memo` and all four env-construction sites in `test.py` (`TEST_HOME` startup, `invoke()`, `fresh`, `bare_env`) are mapped cleanly without touching wake paging (`issue #6`) or `pretty()` store-path folding.
 
+## 2026-12-17 - QA - COMPLETE
+
+* Work completed
+    - Evaluated the 2026-12-17 rework changes across `memo`, `test.py`, `README.md`, `memory-bank/systemPatterns.md`, `memory-bank/techContext.md`, and PR #7 body against the implementation plan and quality criteria (KISS, DRY, YAGNI, Completeness, Regression, Integrity, Documentation).
+    - Verified `python3 -m py_compile memo test.py relink-path-stores` and full `python3 test.py` (109367 passed, 0 failed).
+    - Confirmed printed command tokens use `memo` across all output sites and tests execute runnable printed commands from `PATH_WITH_MEMO`.
+    - Confirmed `USERPROFILE` is consistently paired with temporary `HOME` across all in-process and subprocess environments in `test.py`.
+    - Confirmed documentation and GitHub PR #7 body are completely synchronized with the new command token and home isolation contract.
+    - Recorded `PASS` in `memory-bank/active/.qa-validation-status` and updated `memory-bank/active/tasks.md` and `memory-bank/active/activeContext.md`.
+* Decisions made
+    - Passed QA with zero blocking issues and one informational advisory regarding pre-existing Windows suite gaps left untouched as intended.
+* Insights
+    - Centralizing `CMD = "memo"` in `memo` eliminated script path leaking without touching `pretty()` path-folding on store directories.
+
 
 
 
