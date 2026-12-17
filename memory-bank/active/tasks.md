@@ -33,7 +33,7 @@ Printed orders name the command `memo`. `test.py` keeps `USERPROFILE` equal to t
 
 - Files: `memo`, `test.py`
 
-1. Stub tests: point the existing printed-command assertions at the word `memo`. In `check_printed_commands`, expect `tokens[0] == "memo"`. In the fresh-user block, stop requiring `PATH=/usr/bin:/bin`; put a temp directory first on `PATH` with an executable named `memo` (the script, mode `0o755`) and a `memo.cmd` next to it whose body is `"<sys.executable>" "%~dp0memo" %*` so Windows `cmd` can resolve the same printed word. Assert the printed nap order starts with `memo `. In `test_wake_and_printed_commands`, expect `` `memo wake` ``, `` `memo wake --global` ``, and `usage: memo --global zoom <lo>-<hi>`. Assert `--help` and `init` stdout contain `memo wake` and do not contain `cli.pretty(MEMO)`.
+1. Stub tests: point the existing printed-command assertions at the word `memo`. In `check_printed_commands`, expect `tokens[0] == "memo"`. Provision one temp directory containing the script as `memo` (mode `0o755`) and `memo.cmd` whose body is `@"<sys.executable>" "%~dp0memo" %*` (the leading `@` stops `cmd.exe` from echoing the line). Prepend that directory to the existing `PATH` with `os.pathsep` so `git` and `python3` stay resolvable, and use that `PATH` for both the fresh-user `bare` env (`test.py` around line 262) and `bare_env` in `test_wake_and_printed_commands` (around line 1265, including the five `shell=True` runs and the docstring around line 1233). Assert the printed nap order starts with `memo `. In `test_wake_and_printed_commands`, expect `` `memo wake` `` and `` `memo wake --global` ``, and expect the empty-wake checks to contain `memo --global note` and `memo --here note`. In `test_store_routing` (around line 1219), expect `usage: memo --global zoom <lo>-<hi>`. Assert `--help` stdout contains `memo wake`, and `init` stdout contains `memo wake` and `memo note --here`. Neither contains `cli.pretty(MEMO)`.
 2. Stub interface: no new production function. The token is the existing `ME` string.
 3. Write tests and run red: `python3 test.py` fails because `ME` is still `pretty(__file__)`.
 4. Write code and run green: set `ME` and `wake_cmd()` from the literal `memo`, including `main()`'s reset and the `init` / missing-global `init` hint. Format `__doc__` and `TEMPLATE` with `memo`. Replace the comment above `ME` so it states that setup puts `memo` on `PATH`. Leave `pretty()` on store paths. Leave `wake_both`'s early return and both paging footers' control flow as they are. Re-run `python3 test.py`.
@@ -45,22 +45,23 @@ Printed orders name the command `memo`. `test.py` keeps `USERPROFILE` equal to t
 1. Stub tests: a spy wrapped around `cli.main` inside one `invoke(["-h"], env=...)` call. Assert `USERPROFILE` equals the env's `HOME` during the call and equals `TEST_HOME` after it. Assert `os.environ["USERPROFILE"] == TEST_HOME` at startup.
 2. Stub interface: none. `invoke`'s signature stays `(args, env=None, cwd=None)`.
 3. Write tests and run red: the spy fails because `invoke` does not set `USERPROFILE`.
-4. Write code and run green: at startup set `USERPROFILE` to `TEST_HOME`. In `invoke`, save and restore `USERPROFILE` with the other env keys, and when `env` contains `HOME` set `USERPROFILE` to that `HOME`. Set `fresh["USERPROFILE"]` to `fresh["HOME"]`, and set `USERPROFILE` on `bare_env`. Re-run `python3 test.py`. Copy `memo`, `test.py`, and `relink-path-stores` to a Windows temp directory and run `C:\Python313\python.exe test.py` with the real `USERPROFILE`. Before and after, `S:\Users\Austin\.optmem` must not exist. Other Windows failures are reported and not fixed in this rework.
+4. Write code and run green: at startup set `USERPROFILE` to `TEST_HOME`. In `invoke`, save and restore `USERPROFILE` with the other env keys. When `env` contains `HOME`, set `USERPROFILE` to that `HOME`. When it does not, set `USERPROFILE` to `TEST_HOME` instead of popping it, so Windows cannot fall back to `HOMEDRIVE` and `HOMEPATH`. Set `fresh["USERPROFILE"]` to `fresh["HOME"]`, and set `USERPROFILE` on `bare_env`. Re-run `python3 test.py`. Copy `memo`, `test.py`, and `relink-path-stores` to a Windows temp directory and run `C:\Python313\python.exe test.py` with the real `USERPROFILE`. Before and after, `S:\Users\Austin\.optmem` must not exist. Other Windows failures are reported and not fixed in this rework.
 
 ### 3. Prompt and pattern docs — prose/policy
 
-- Files: `memory-bank/systemPatterns.md`, `README.md`
+- Files: `memory-bank/systemPatterns.md`, `memory-bank/techContext.md`, `README.md`
 - No tests: prose/policy artifact
 
-1. In `systemPatterns.md`, state that printed orders use the word `memo` plus the scope flag, and that setup puts `memo` on `PATH`. Keep `pretty()` as the way store paths are folded.
-2. In `README.md`, change the prompt block so the command is `memo`. Leave the install sentence that the file lands at `~/.optmem/memo` and that `~/.optmem` goes on `PATH`.
+1. In `systemPatterns.md`, replace both sentences that say printed orders use `pretty(__file__)` or that `ME` is the tool path (the opening paragraph and the "Prompt prints runnable commands" paragraph). State that printed orders use the word `memo` plus the scope flag, and that setup puts `memo` on `PATH`. Keep `pretty()` as the way store paths are folded.
+2. In `memory-bank/techContext.md`, name `USERPROFILE` next to `HOME` and `XDG_DATA_HOME` in the test-isolation sentence.
+3. In `README.md`, change the prompt block so the command is `memo`. Leave the install sentence that the file lands at `~/.optmem/memo` and that `~/.optmem` goes on `PATH`.
 
 ### 4. PR #7 body — prose/policy
 
 - Files: none (GitHub PR body on `Texarkanine/OptMem-Split` pull 7)
 - No tests: prose/policy artifact
 
-1. If the PR body says printed commands use the script path, update it so it says they use the word `memo`.
+1. Update the PR body so it matches the current head: printed orders use the word `memo`, the test isolation names `USERPROFILE` with `HOME` and `XDG_DATA_HOME`, and the wake text says to read wake to the end rather than the older "do not pipe it through head, tail, or a pager" wording. Remove the minimal-`PATH` and `/tmp/.../memo` transcript claims this rework retires.
 
 ## Technology Validation
 
@@ -77,7 +78,8 @@ No new technology - validation not required. Windows Python 3.13 is already at `
 - **A `pretty(__file__)` call left on a printed order**: After the `memo` edit, search `memo` for `pretty(__file__)` and keep only calls that are not a command token. The known command sites are `ME`, `wake_cmd`, `main`, the usage format, `TEMPLATE`, and the missing-global `init` hint.
 - **Paging edited by accident**: Do not change the `if not done: return` in `wake_both` or the assertions around `test.py` lines 1341–1357 except where the expected token becomes the word `memo`. The project page stays `memo wake <k> <T>`. The unfinished global page stays `memo --global wake <k> <T>` and still omits the project memory.
 - **Windows run turns into a Windows port**: The run checks that the real profile gained no `.optmem` directory. Failures that are not that isolation, and not caused by the new `memo` token, are recorded and left.
-- **`cmd` will not run an extensionless `memo`**: The PATH test writes `memo.cmd` beside the executable so the printed word `memo` resolves on Windows without a product launcher. Linux executes the file named `memo`.
+- **`cmd` will not run an extensionless `memo`**: The PATH test writes `memo.cmd` beside the executable, starting with `@`, so the printed word `memo` resolves on Windows without a product launcher and without echoing the batch line. Linux executes the file named `memo`. The temp bin is prepended to the existing `PATH`; it does not replace it.
+- **No PATH diagnostic in `cmd_init`**: A `shutil.which("memo")` notice at `init` was considered and declined. Setup already says to put `memo` on `PATH`. This rework does not add a new check.
 - **Fresh-user subprocess still inherits a different `USERPROFILE`**: `fresh` and `bare_env` set `USERPROFILE` to their own `HOME`. `invoke` does the same for in-process calls.
 
 ## Pre-Mortem

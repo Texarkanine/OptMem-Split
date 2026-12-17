@@ -1,11 +1,11 @@
 # Active Context
 
 ## Current Task: slobac-branch-remediation (command token and Windows home)
-**Phase:** PLAN - COMPLETE
+**Phase:** PREFLIGHT - COMPLETE (FAIL (fixable))
 
 ## What Was Done
-- Planned four steps: printed token `memo` in `memo` and `test.py`, `USERPROFILE` paired with the temp `HOME`, doc updates in `systemPatterns.md` and `README.md`, and a PR #7 body check.
-- Paging stays on issue #6. The plan does not edit `wake_both`'s early return.
+- Revised the plan after preflight `FAIL (fixable)`: shared temp bin prepended to `PATH`, `@` on `memo.cmd`, zoom assertion left in `test_store_routing`, and `USERPROFILE` kept at `TEST_HOME` when a call has no `HOME`.
+- Paging stays on issue #6. No `shutil.which` notice in `cmd_init`.
 
 ## Next Step
 - Preflight the plan.

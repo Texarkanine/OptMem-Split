@@ -202,6 +202,30 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Insights
     - `check_printed_commands` skips any stdout that contains `## Memory`, so the setup block needs its own assertion on `init` output. The README prompt is a separate copy of that block.
 
+## 2026-12-17 - PLAN (PREFLIGHT REWORK) - COMPLETE
+
+* Work completed
+    - Revised the plan after preflight `FAIL (fixable)`.
+* Decisions made
+    - One temp bin is prepended to the existing `PATH` for both `bare` and `bare_env`. `memo.cmd` starts with `@`.
+    - The zoom usage assertion stays in `test_store_routing`. Empty-wake and `init` assertions name `memo --global note`, `memo --here note`, and `memo note --here`.
+    - `invoke` sets `USERPROFILE` to `TEST_HOME` when the caller's env has no `HOME`, so Windows cannot fall back to `HOMEDRIVE` and `HOMEPATH`.
+    - No `shutil.which` notice in `cmd_init`. Docs also update `techContext.md` and both `systemPatterns.md` sentences.
+* Insights
+    - Replacing `PATH` with `/usr/bin:/bin` would hide `git` from a Windows `shell=True` run of a printed `--here` order.
+
+## 2026-12-17 - PREFLIGHT - COMPLETE
+
+* Work completed
+    - Validated the 2026-12-17 Level 2 rework plan in `memory-bank/active/tasks.md` against `memo`, `test.py`, `README.md`, `WINDOWS.md`, `install.sh`, `relink-path-stores`, `memory-bank/systemPatterns.md`, `memory-bank/techContext.md`, `memory-bank/active/projectbrief.md`, and PR #7.
+    - Wrote `memory-bank/active/.preflight-status` with first line `FAIL (fixable)`.
+* Decisions made
+    - Failed Preflight as `FAIL (fixable)` due to missed `bare_env` `PATH="/usr/bin:/bin"` updates for the five `shell=True` executions in `test_wake_and_printed_commands` (`test.py:1265-1357`), missing `@` echo-suppression on `memo.cmd`, and misattributed/incomplete assertion locations (`test_store_routing` at `test.py:1219`, `empty_w` and `init` assertions).
+    - Recorded advisories for `techContext.md` / `systemPatterns.md` / PR #7 sync points, `invoke()` `HOMEDRIVE`/`HOMEPATH` fallback hygiene, and a Radical Innovation proposal for a `shutil.which("memo")` `PATH` check in `cmd_init()`.
+* Insights
+    - Preserving `os.environ.get("PATH", "")` behind the temp `memo` bin directory with `os.pathsep` is required on Windows (not just removing `/usr/bin:/bin`), because `--here` subprocesses invoke `git` inside `scope_dir()` to resolve `repo_slug`.
+
+
 
 
 
