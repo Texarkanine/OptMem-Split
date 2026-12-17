@@ -217,6 +217,15 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 ## 2026-12-17 - PREFLIGHT - COMPLETE
 
 * Work completed
+    - Re-ran preflight on the revised plan. First line of `memory-bank/active/.preflight-status` is `PASS WITH ADVISORY`.
+* Decisions made
+    - Build will put the temp bin under `TEST_HOME`, use one `CMD = "memo"` constant, and refresh the stale PATH comment. No `home_env()` helper and no end-of-suite profile leak guard. Those were the radical-innovation advisory.
+* Insights
+    - The absent-`HOME` branch in `invoke` is part of the plan. A spy with `env={}` covers it on POSIX.
+
+## 2026-12-17 - PREFLIGHT - COMPLETE
+
+* Work completed
     - Validated the 2026-12-17 Level 2 rework plan in `memory-bank/active/tasks.md` against `memo`, `test.py`, `README.md`, `WINDOWS.md`, `install.sh`, `relink-path-stores`, `memory-bank/systemPatterns.md`, `memory-bank/techContext.md`, `memory-bank/active/projectbrief.md`, and PR #7.
     - Wrote `memory-bank/active/.preflight-status` with first line `FAIL (fixable)`.
 * Decisions made
@@ -224,6 +233,16 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
     - Recorded advisories for `techContext.md` / `systemPatterns.md` / PR #7 sync points, `invoke()` `HOMEDRIVE`/`HOMEPATH` fallback hygiene, and a Radical Innovation proposal for a `shutil.which("memo")` `PATH` check in `cmd_init()`.
 * Insights
     - Preserving `os.environ.get("PATH", "")` behind the temp `memo` bin directory with `os.pathsep` is required on Windows (not just removing `/usr/bin:/bin`), because `--here` subprocesses invoke `git` inside `scope_dir()` to resolve `repo_slug`.
+
+## 2026-12-17 - PREFLIGHT RE-RUN - COMPLETE
+
+* Work completed
+    - Re-validated the revised 2026-12-17 Level 2 rework plan in `memory-bank/active/tasks.md` against `memo`, `test.py`, `README.md`, `WINDOWS.md`, `install.sh`, `relink-path-stores`, `memory-bank/systemPatterns.md`, `memory-bank/techContext.md`, `memory-bank/active/projectbrief.md`, and PR #7 (`Texarkanine/OptMem-Split#7`).
+    - Confirmed all 7 Level 2 preflight checks pass and all prior blocking findings are resolved; wrote `memory-bank/active/.preflight-status` with first line `PASS WITH ADVISORY`.
+* Decisions made
+    - Recorded `PASS WITH ADVISORY` with two build-precision advisories (cleaning up the shared temp bin dir under `TEST_HOME`, refreshing the stale `test.py:259-273` `PATH` comment/message, optionally spying the absent-`HOME` `invoke()` branch, and optionally using a single `CMD = "memo"` constant in `memo`) plus a Radical Innovation advisory for an atomic `home_env()` helper, `HOMEDRIVE`/`HOMEPATH` scrub, and automated `REAL_HOME/.optmem` non-creation guard in `test.py`.
+* Insights
+    - All seven `pretty(__file__)` command-token sites in `memo` and all four env-construction sites in `test.py` (`TEST_HOME` startup, `invoke()`, `fresh`, `bare_env`) are mapped cleanly without touching wake paging (`issue #6`) or `pretty()` store-path folding.
 
 
 
