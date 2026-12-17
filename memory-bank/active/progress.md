@@ -191,6 +191,17 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
 * Insights
     - A Level 1 label would hide the test-contract change. The suite currently requires printed orders to run with `PATH=/usr/bin:/bin` because the token is an absolute path. Switching the token retires that assertion.
 
+## 2026-12-17 - PLAN - COMPLETE
+
+* Work completed
+    - Wrote the Level 2 plan in `memory-bank/active/tasks.md`: command token `memo`, `USERPROFILE` paired with the temp `HOME`, prompt and pattern docs, PR #7 body.
+* Decisions made
+    - `pretty()` stays on store paths. `ME`, `wake_cmd()`, usage, and `TEMPLATE` use the literal `memo`.
+    - The PATH test puts an executable named `memo` on `PATH`, plus a `memo.cmd` shim so Windows `cmd` can run that same word. No product launcher.
+    - Windows validation is one run of `test.py` from a Windows path. It must not create `S:\Users\Austin\.optmem`. Other Windows failures are reported, not fixed.
+* Insights
+    - `check_printed_commands` skips any stdout that contains `## Memory`, so the setup block needs its own assertion on `init` output. The README prompt is a separate copy of that block.
+
 
 
 
