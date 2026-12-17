@@ -172,6 +172,15 @@ Remediate SLOBAC audit findings on tests and helpers introduced or modified on b
     - Pushed `txrk9.multi-store-filing` (`f17c372`) to `origin` and updated draft PR #7 body (`feat(scope)!: require --here or --global on store commands`).
     - Filed `Texarkanine/slobac` investigation issues #39, #40, and #41 for the dead-cleanup, intra-test-redundancy, and over-heavy-harness patterns observed during rework.
 
+## 2026-12-17 - REWORK INITIATED
+
+* Operator feedback
+    - Printed orders must be the word `memo`, with the scope flags they already carry. Putting `memo` on `PATH` is the setup contract. `pretty(__file__)` as the command token is the wrong contract. Store paths stay folded with `pretty()`.
+    - `test.py` must set `USERPROFILE` with `HOME`. Native Windows Python 3.13, launched from WSL, resolves `os.path.expanduser("~")` from `USERPROFILE`. A sandboxed run died at the fresh-user `init` check because the config was created outside the temporary `HOME`, then raised `FileNotFoundError`. Validate a fix with Windows Python from a Windows path. Do not take on any other Windows edge case.
+    - Wake paging stays [issue #6](https://github.com/Texarkanine/OptMem-Split/issues/6). Head `9ab4934` matches that quirk. Do not change paging unless a change would be worse than the issue.
+* Previous cycle
+    - Level 2, reflect complete, not archived. This cycle is a rework of the same task. Complexity for this cycle is classified next.
+
 
 
 

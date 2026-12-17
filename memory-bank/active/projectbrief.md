@@ -54,3 +54,20 @@ Address [PR #7 comment #7021229465](https://github.com/Texarkanine/OptMem-Split/
 5. Run pure argv/routing/help/token tests in-process via `cli.main(argv)` with `cwd`/`env` isolation, reserving real subprocesses for checks that genuinely need one (minimal-`PATH` printed-command execution, shebang/CLI smoke).
 6. Push `txrk9.multi-store-filing` and update [PR #7](https://github.com/Texarkanine/OptMem-Split/pull/7)'s body (and title if needed) to accurately reflect the current diff, test count, and fixes (including the `memo.config()`/`memo.main(argv)` reset and [issue #8](https://github.com/Texarkanine/OptMem-Split/issues/8)).
 
+## Rework (2026-12-17)
+
+As a maintainer of `OptMem-Split`, I want printed orders to name the command `memo`, and I want the test run to keep Windows' home lookup inside its temporary directory, so an agent sees one predictable command and a Windows run of `test.py` cannot write the real profile.
+
+### Requirements
+
+1. Every command the tool prints (`Run:` lines, nap prompts, paging lines, usage lines, the empty-store hint, the setup block, and `init` hints) uses the word `memo`, plus the existing `--here` or `--global` where a scope flag is already required. `wake` still never takes `--here`.
+2. Store paths stay folded with `pretty()`. Only the command token changes.
+3. `test.py` sets `USERPROFILE` to the same temporary home as `HOME` before loading `memo`, and `invoke()` sets and restores `USERPROFILE` with `HOME`. A Windows `os.path.expanduser("~")` then stays inside that temporary home.
+4. Re-run `test.py` with Windows Python 3.13 from a copy of the tree on a Windows path, and confirm the real Windows profile gains no `.optmem` directory.
+
+### Constraints
+
+1. Do not change wake paging. [Issue #6](https://github.com/Texarkanine/OptMem-Split/issues/6) already records that quirk. This rework must not make paging worse than that issue.
+2. Do not take on any other Windows edge case. The Windows run is there to validate requirement 3.
+3. Setup still requires `memo` on `PATH`. Printed orders are not required to run when `PATH` is only `/usr/bin:/bin`.
+
