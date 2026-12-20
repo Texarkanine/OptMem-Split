@@ -1,12 +1,12 @@
 # Active Context
 
 ## Current Task: wake-two-store-continuation
-**Phase:** PREFLIGHT - COMPLETE (FAIL (fixable))
+**Phase:** PLAN - COMPLETE (re-planned after Preflight FAIL (fixable))
 
 ## What Was Done
-- Surveyed `memo` (`cmd_wake`, `wake_both`, `wake_cmd`, `main`), `test.py` (`check_printed_commands`, `test_store_routing`, `test_wake_and_printed_commands`), `README.md`, and `memory-bank/systemPatterns.md`
-- Designed bare `wake` continuation (`memo wake global <part> <T>` -> project, `memo wake <part> <T>` skips repeating global), global blocking refusal retry (`memo wake` inside `wake_both`, `memo --global wake` for explicit `wake --global`), and concise ratchet-style missing `$MEMORY_DIR` warning distinguishing non-existent vs non-directory
-- Completed full Level 2 plan, TDD test plan, challenges, and Pre-Mortem in `memory-bank/active/tasks.md`
+- Fixed Preflight finding 1: updated `proj_store` repair step after `bw_blank` to re-nap all 3 dropped summaries (`0-1`, `2-3`, `0-3`) before clearing `WAKE_LINES=`, and ensured all new `endswith("You are awake.")` test fixtures are nap-free
+- Fixed Preflight finding 2: explicitly recorded keeping `memo:5` usage line unchanged (`global` is a printed-only continuation token), updating `wake_both` docstring, and pinning exact `usage: memo wake [part [T]]` error text in `wake_both()`
+- Resolved all 3 Preflight advisories explicitly in the plan and test plan (global header on continuation, warning suppression on project continuation, `memo wake global` with missing global store; declined unified-document refactor to preserve per-store pagination configs and minimal diff)
 
 ## Next Step
-- Commit plan state and spawn Level 2 Preflight subagent (`Run the /niko-preflight skill`)
+- Commit updated plan and re-run Level 2 Preflight subagent (`Run the /niko-preflight skill`)

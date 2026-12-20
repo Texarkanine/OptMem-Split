@@ -37,3 +37,12 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
     - `proj_store` repair (`forget` + `nap 0-1`) is incomplete: `forget --here 0-1` drops 3 summaries, so pending naps print after `You are awake.` and break the planned `endswith("You are awake.")` assertions; re-nap 0-1, 2-3, 0-3 (and keep new test fixtures nap-free)
     - Requirement 5 is only partly mapped: no step updates the `memo` docstring usage line for `wake global <part> [T]`, and the `wake_both` validation `usage:` text is unspecified
     - Advisories: decide the header on global continuation, warning suppression on project continuation, and missing-global behavior for `wake global`; a unified two-store paginated document is an optional alternative design
+
+## 2026-12-20 - PLAN (REVISION) - COMPLETE
+
+* Work completed
+    - Addressed Preflight finding 1: expanded `proj_store` repair after `bw_blank` to re-nap `0-1`, `2-3`, and `0-3` before clearing `WAKE_LINES=`, and ensured all new test fixtures asserting `endswith("You are awake.")` have 0 pending naps
+    - Addressed Preflight finding 2: documented keeping `memo:5` usage line unchanged (`global` is a printed-only continuation token), updating `wake_both` docstring, and pinned exact `usage: memo wake [part [T]]` stderr for invalid bare-`wake` arguments
+    - Explicitly specified and added tests for all three advisory edge behaviors (global header on continuation, warning suppression on project continuation, and missing-global handling for `memo wake global`)
+* Decisions made
+    - Declined the unified-document refactor in favor of per-store pagination (`memo wake global <part> <T>`) to preserve independent per-store `PART_LINES`/`PART_CHARS` configs, `memo wake 2 <T>`, and minimal diff from upstream
