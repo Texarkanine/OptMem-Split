@@ -92,4 +92,14 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
     - `wake_both()` argument validation repeats itself across two branches (and again in `cmd_wake()`); correct, slightly verbose
     - The `systemPatterns.md` runnable-commands paragraph is accurate but dense
 
+## 2026-12-20 - REFLECT - COMPLETE
+
+* Work completed
+    - Wrote `memory-bank/active/reflection/reflection-wake-two-store-continuation.md`
+    - Reconciled persistent memory bank files (`productContext.md` and `techContext.md` skipped; `systemPatterns.md` already updated in place during Build)
+* Insights
+    - `pretty(p)` folds against active `HOME`, so assertions after `invoke()` returns must expect `~/...` rather than calling `cli.pretty()` under `TEST_HOME`
+    - `endswith("You are awake.")` assertions require 0 pending compressions on whichever store is read last
+
+
 
