@@ -62,3 +62,13 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
     - Generalized the nap-free fixture safeguard in `tasks.md` to "the last store read in every fixture asserting `endswith("You are awake.")` has 0 pending naps" (explicitly napping the 4-record global fixture in the explicit `wake --global` test)
     - Recorded `memo wake <part> [T]` project-continuation semantics explicitly and added a `follow_wake()` subprocess loop helper to `test_wake_two_store_continuation()`
 
+## 2026-12-20 - PREFLIGHT (RE-RUN 2) - COMPLETE (PASS WITH ADVISORY)
+
+* Work completed
+    - Re-validated plan revision 2 against `memo` (`cmd_wake`, `wake_both`, `tree_drop`, `cmd_forget`, `main`, knob defaults) and `test.py` (`check_printed_commands`, `offered`, `run`, `test_store_routing`, `test_wake_and_printed_commands`, fresh-user path at `test.py:287`); the prior finding and advisories are resolved; TDD encoding, conventions, dependency impact, conflict, and completeness checks pass
+    - `.preflight-status` first line: `PASS WITH ADVISORY`
+* Findings (advisory only)
+    - The snapshot-stability test's "every record once" oracle must exclude the post-`T` note
+    - Unit 2 should rewrite `systemPatterns.md` lines 11 and 17 in place rather than appending contradicting text
+    - Radical idea: drive `follow_wake()` from a seeded scenario matrix with shared transcript invariants
+
