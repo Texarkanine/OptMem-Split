@@ -82,4 +82,14 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
 * Insights
     - Inside `invoke()`, `HOME` is temporarily set to the test fixture's `base`, so `pretty(g)` folds paths under `base` to `~/...`; tests assert the folded `~/...` warning string directly
 
+## 2026-12-20 - QA - COMPLETE (PASS)
+
+* Work completed
+    - Reviewed the build diff (`memo`, `test.py`, `memory-bank/systemPatterns.md`) against the plan for KISS, DRY, YAGNI, completeness, regression, integrity, and documentation
+    - Re-ran `python3 test.py`: `109529 passed, 0 failed`
+    - Wrote `.qa-validation-status` (first line `PASS`)
+* Findings (advisory only)
+    - `wake_both()` argument validation repeats itself across two branches (and again in `cmd_wake()`); correct, slightly verbose
+    - The `systemPatterns.md` runnable-commands paragraph is accurate but dense
+
 

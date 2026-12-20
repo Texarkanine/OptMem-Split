@@ -108,4 +108,12 @@ No new technology - validation not required.
 - [x] Pre-Mortem complete
 - [x] Preflight
 - [x] Build
-- [ ] QA
+- [x] QA
+
+## QA Results
+
+**Result:** PASS (advisories only). Full suite: `109529 passed, 0 failed`.
+
+- Advisory (DRY, minor): `wake_both()` validates arguments in two near-identical branches, and `cmd_wake()` validates them again. The behavior is correct and the plan required upfront validation; one combined check would be tighter.
+- Advisory (documentation, minor): the `systemPatterns.md` "Prompt prints runnable commands" paragraph is now one dense sentence. It is accurate and rewritten in place.
+- No completeness, regression, integrity, KISS, or YAGNI issues. Every requirement and acceptance criterion is implemented and covered by tests that check behavior.
