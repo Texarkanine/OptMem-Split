@@ -46,3 +46,12 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
     - Explicitly specified and added tests for all three advisory edge behaviors (global header on continuation, warning suppression on project continuation, and missing-global handling for `memo wake global`)
 * Decisions made
     - Declined the unified-document refactor in favor of per-store pagination (`memo wake global <part> <T>`) to preserve independent per-store `PART_LINES`/`PART_CHARS` configs, `memo wake 2 <T>`, and minimal diff from upstream
+
+## 2026-12-20 - PREFLIGHT (RE-RUN) - COMPLETE (FAIL (fixable))
+
+* Work completed
+    - Re-validated the revised plan against `memo` (`cmd_wake`, `wake_both`, `config`, `pending`, `cmd_nap`, `main`) and `test.py` (`check_printed_commands`, `offered`, `test_store_routing`, `test_wake_and_printed_commands`, fresh-user path at `test.py:287`); the prior findings and advisories are fixed; TDD encoding, conventions, dependency impact, and conflict checks pass
+    - `.preflight-status` first line: `FAIL (fixable)`
+* Findings
+    - The explicit `wake --global` test asserts the output "ends with `You are awake.`", but the nap-free safeguard covers only project fixtures; a 4-record global store that was never napped prints the trailing `nap` prompt after `You are awake.` (confirmed in a scratch store). Widen the safeguard to "the last store read has no pending naps" (nap the global fixture), or assert `You are awake.` as a line
+    - Advisories: any `[part[, T]]` (including `memo wake 1`) now skips global, so decide whether that is intended; and a `follow_wake()` test oracle that runs printed continuation orders until `You are awake.` and checks transcript invariants

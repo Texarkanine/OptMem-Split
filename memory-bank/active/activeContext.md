@@ -1,7 +1,7 @@
 # Active Context
 
 ## Current Task: wake-two-store-continuation
-**Phase:** PLAN - COMPLETE (re-planned after Preflight FAIL (fixable))
+**Phase:** PREFLIGHT - COMPLETE (FAIL (fixable))
 
 ## What Was Done
 - Fixed Preflight finding 1: updated `proj_store` repair step after `bw_blank` to re-nap all 3 dropped summaries (`0-1`, `2-3`, `0-3`) before clearing `WAKE_LINES=`, and ensured all new `endswith("You are awake.")` test fixtures are nap-free
