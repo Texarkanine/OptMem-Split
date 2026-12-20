@@ -72,3 +72,14 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
     - Unit 2 should rewrite `systemPatterns.md` lines 11 and 17 in place rather than appending contradicting text
     - Radical idea: drive `follow_wake()` from a seeded scenario matrix with shared transcript invariants
 
+## 2026-12-20 - BUILD - COMPLETE
+
+* Work completed
+    - Followed TDD (stub tests, stub interface, write tests + run red, write code + run green) for Unit 1 (`memo`, `test.py`)
+    - Implemented `cmd_wake(..., both=False)` and `wake_both(args)` two-store pagination continuation (`memo wake global <part> <T>` -> project, `memo wake <part> <T>` skips repeating global), bare `memo wake` retry on global blocking refusal during bare `wake`, upfront argument validation, and concise ratchet-style missing `$MEMORY_DIR` warning (`does not exist` vs `is not a directory`, no `memo init` order)
+    - Updated `test_store_routing()`, `test_wake_and_printed_commands()`, and added `test_wake_two_store_continuation()` with `follow_wake()`; full `python3 test.py` passed (`109529 passed, 0 failed`)
+    - Rewrote `memory-bank/systemPatterns.md` lines 11 and 17 in place to keep architecture docs consistent
+* Insights
+    - Inside `invoke()`, `HOME` is temporarily set to the test fixture's `base`, so `pretty(g)` folds paths under `base` to `~/...`; tests assert the folded `~/...` warning string directly
+
+

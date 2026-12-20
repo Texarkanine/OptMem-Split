@@ -1154,12 +1154,28 @@ def test_store_routing():
             check(not os.path.exists(missing_g),
                   "missing MEMORY_DIR was created by %r" % (args,))
 
-        # Bare wake with missing MEMORY_DIR says no global memory, does not create it, wakes project
+        # Bare wake with missing MEMORY_DIR warns concisely without ordering init, creates nothing, wakes project
         bw = invoke(["wake"], env, cwd=repo1)
-        check(bw.returncode == 0 and "No global memory yet" in bw.stdout
-              and "You are awake." in bw.stdout,
+        check(bw.returncode == 0
+              and "Warning: MEMORY_DIR (~/missing-global) does not exist; global memory was not loaded." in bw.stdout
+              and "do not run `memo init` unasked" in bw.stdout
+              and "No global memory yet" not in bw.stdout
+              and "To create one, run: memo init" not in bw.stdout
+              and bw.stdout.rstrip().endswith("You are awake."),
               "bare wake with missing MEMORY_DIR failed: " + bw.stdout + bw.stderr)
         check(not os.path.exists(missing_g), "bare wake created missing MEMORY_DIR")
+
+        # Bare wake with MEMORY_DIR pointing at a regular file says "is not a directory" (not "does not exist")
+        file_g = os.path.join(base, "not-a-dir")
+        with open(file_g, "w") as fh:
+            fh.write("file\n")
+        env_file = dict(HOME=base, XDG_DATA_HOME=xdg_dir, MEMORY_DIR=file_g)
+        bf = invoke(["wake"], env_file, cwd=repo1)
+        check(bf.returncode == 0
+              and "Warning: MEMORY_DIR (~/not-a-dir) is not a directory; global memory was not loaded." in bf.stdout
+              and "does not exist" not in bf.stdout
+              and bf.stdout.rstrip().endswith("You are awake."),
+              "bare wake with file MEMORY_DIR failed: " + bf.stdout + bf.stderr)
 
         # --here in a fresh repo creates project store under XDG_DATA_HOME even when MEMORY_DIR is missing
         nh = invoke(["note", "--here", "created despite missing MEMORY_DIR"], env, cwd=repo2)
@@ -1360,8 +1376,10 @@ def test_wake_and_printed_commands():
               "bare wake paging line must be bare `memo wake 2 <T>`: " + pw1.stdout)
         pw2 = subprocess.run(page_orders[0], shell=True, cwd=fresh_repo, env=bare_env,
                              capture_output=True, text=True)
-        check(pw2.returncode == 0 and pw2.stdout.rstrip().endswith("You are awake."),
-              "bare wake paging order failed: %r -> %s" % (page_orders[0], pw2.stderr))
+        check(pw2.returncode == 0
+              and "== Global memory:" not in pw2.stdout
+              and pw2.stdout.rstrip().endswith("You are awake."),
+              "bare wake paging order failed: %r -> %s / %s" % (page_orders[0], pw2.stdout, pw2.stderr))
         invoke(["config", "--here", "PART_LINES="], env, cwd=fresh_repo)
 
         # Blocking refusal on bare wake: wake-again is bare, nap carries --here
@@ -1387,7 +1405,19 @@ def test_wake_and_printed_commands():
         check(bw_blank.returncode == 1 and "--here forget 0-1" in bw_blank.stderr,
               "bare wake blank summary must print --here forget: " + bw_blank.stderr)
 
-        # Global pagination during bare wake keeps --global wake 2 <T> and stops before project
+        # Repair proj_store completely (forget 0-1 drops 3 summaries) and restore default WAKE_LINES
+        check(invoke(["forget", "--here", "0-1"], env, cwd=fresh_repo).returncode == 0,
+              "forget 0-1 repair failed")
+        check(invoke(["nap", "--here", "0-1", "p01"], env, cwd=fresh_repo).returncode == 0,
+              "nap 0-1 repair failed")
+        check(invoke(["nap", "--here", "2-3", "p23"], env, cwd=fresh_repo).returncode == 0,
+              "nap 2-3 repair failed")
+        check(invoke(["nap", "--here", "0-3", "all p"], env, cwd=fresh_repo).returncode == 0,
+              "nap 0-3 repair failed")
+        check(invoke(["config", "--here", "WAKE_LINES="], env, cwd=fresh_repo).returncode == 0,
+              "clear WAKE_LINES repair failed")
+
+        # Global pagination during bare wake continues via `memo wake global 2 <T>` into project
         invoke(["note", "--global", "g2"], env, cwd=fresh_repo)
         invoke(["note", "--global", "g3"], env, cwd=fresh_repo)
         invoke(["nap", "--global", "2-3", "g23"], env, cwd=fresh_repo)
@@ -1397,13 +1427,18 @@ def test_wake_and_printed_commands():
         g_page = [l.split("Run: ", 1)[1] for l in gw1.stdout.splitlines()
                   if l.startswith("Not awake yet. Run: ")]
         check(gw1.returncode == 0 and len(g_page) == 1
-              and re.search(r"memo --global wake 2 \d+$", g_page[0])
-              and "== Project memory:" not in gw1.stdout,
-              "global paging in bare wake must print --global wake 2 <T>:\n" + gw1.stdout)
+              and re.search(r"^memo wake global 2 \d+$", g_page[0])
+              and "== Project memory:" not in gw1.stdout
+              and "You are awake." not in gw1.stdout,
+              "global paging in bare wake must print `memo wake global 2 <T>`:\n" + gw1.stdout)
         gw2 = subprocess.run(g_page[0], shell=True, cwd=fresh_repo, env=bare_env,
                              capture_output=True, text=True)
-        check(gw2.returncode == 0 and gw2.stdout.rstrip().endswith("You are awake."),
-              "global paging order failed: %r -> %s" % (g_page[0], gw2.stderr))
+        check(gw2.returncode == 0
+              and "== Global memory:" in gw2.stdout
+              and "== Project memory:" in gw2.stdout
+              and gw2.stdout.rstrip().endswith("You are awake."),
+              "global paging order did not reach project: %r -> %s / %s"
+              % (g_page[0], gw2.stdout, gw2.stderr))
 
         # zoom past end: --here prints bare wake, --global prints --global wake
         zh_past = invoke(["zoom", "--here", "1048576-2097151"], env, cwd=fresh_repo)
@@ -1415,6 +1450,267 @@ def test_wake_and_printed_commands():
         check(zg_past.returncode == 1
               and re.search(r"Run: \S*memo --global wake$", zg_past.stderr.strip()),
               "zoom --global past end must print --global wake: " + zg_past.stderr)
+    finally:
+        shutil.rmtree(base)
+
+
+def test_wake_two_store_continuation():
+    """Verify two-store bare `wake` continuation, recovery, and missing MEMORY_DIR warning:
+    - Multi-part global (3 parts) chains `memo wake global 2/3 <T>` then reads project and ends awake.
+    - Dual pagination (global + project) transitions global -> project part 1 -> project part 2 without repeating global.
+    - Global pagination snapshot T stays pinned when a new global note lands mid-wake.
+    - Project continuation `memo wake <k> <T>` suppresses missing-MEMORY_DIR and fresh-user notices.
+    - Explicit `wake --global` remains global-only and ends with `You are awake.`
+    - Global blocking compression refusal in bare `wake` keeps `--global nap` and retries with bare `memo wake`;
+      explicit `wake --global` retries with `memo --global wake`.
+    - Invalid continuation arguments fail with exact `usage: memo wake [part [T]]` or `Run: memo wake` and create no project store.
+    - `memo wake global <k> <T>` with missing MEMORY_DIR warns without creating it and wakes project.
+    - Missing set MEMORY_DIR warns accurately for non-existent path vs regular file without ordering `memo init`;
+      unset MEMORY_DIR preserves the fresh-user message."""
+    base = tempfile.mkdtemp(prefix="optmem-wake-cont-")
+
+    def follow_wake(start_cmd, cwd, bare_env, limit=10):
+        steps = []
+        cmd = start_cmd
+        for _ in range(limit):
+            r = subprocess.run(cmd, shell=True, cwd=cwd, env=bare_env,
+                               capture_output=True, text=True)
+            check(r.returncode == 0,
+                  "wake step %r failed (rc=%d): %s / %s" % (cmd, r.returncode, r.stdout, r.stderr))
+            check_printed_commands(r.stdout)
+            check_printed_commands(r.stderr)
+            steps.append(r.stdout)
+            orders = [l.split("Run: ", 1)[1] for l in r.stdout.splitlines()
+                      if l.startswith("Not awake yet. Run: ")]
+            if not orders:
+                check(r.stdout.rstrip().endswith("You are awake."),
+                      "final wake step %r did not end with You are awake.:\n%s" % (cmd, r.stdout))
+                return steps
+            check(len(orders) == 1 and "You are awake." not in r.stdout,
+                  "intermediate wake step %r malformed:\n%s" % (cmd, r.stdout))
+            cmd = orders[0]
+        check(False, "follow_wake(%r) exceeded limit %d" % (start_cmd, limit))
+        return steps
+
+    def make_bare_env(home_dir, xdg_dir, mem_dir=None):
+        e = {k: v for k, v in os.environ.items() if k != "MEMORY_DIR"}
+        e.update(HOME=home_dir, USERPROFILE=home_dir, XDG_DATA_HOME=xdg_dir, PATH=PATH_WITH_MEMO)
+        if mem_dir is not None:
+            e["MEMORY_DIR"] = mem_dir
+        return e
+
+    def seed_four(scope, env, cwd, prefix):
+        for i in range(4):
+            check(invoke(["note", scope, "%s-note-%d" % (prefix, i)], env, cwd=cwd).returncode == 0,
+                  "seed %s %d failed" % (prefix, i))
+        for pair in ("0-1", "2-3", "0-3"):
+            check(invoke(["nap", scope, pair, "%s-sum-%s" % (prefix, pair)], env, cwd=cwd).returncode == 0,
+                  "nap %s %s failed" % (prefix, pair))
+
+    try:
+        # 1. 3-part global (6 records, PART_LINES=2) + 1-part project
+        xdg1 = os.path.join(base, "xdg1")
+        g1 = os.path.join(base, "g1")
+        repo1 = make_repo(os.path.join(base, "repo1"), "git@github.com:demo/cont1.git")
+        env1 = dict(HOME=base, XDG_DATA_HOME=xdg1, MEMORY_DIR=g1)
+        bare1 = make_bare_env(base, xdg1, g1)
+        check(invoke(["init"], env1, cwd=repo1).returncode == 0, "init g1 failed")
+        seed_four("--global", env1, repo1, "g6")
+        check(invoke(["note", "--global", "g6-note-4"], env1, cwd=repo1).returncode == 0, "g6-4 failed")
+        check(invoke(["note", "--global", "g6-note-5"], env1, cwd=repo1).returncode == 0, "g6-5 failed")
+        check(invoke(["nap", "--global", "4-5", "g6-sum-4-5"], env1, cwd=repo1).returncode == 0, "g6 nap 4-5 failed")
+        check(invoke(["config", "--global", "PART_LINES=2"], env1, cwd=repo1).returncode == 0, "g1 PART_LINES failed")
+        check(invoke(["note", "--here", "p1-only-fact"], env1, cwd=repo1).returncode == 0, "p1 note failed")
+
+        steps1 = follow_wake("memo wake", repo1, bare1)
+        check(len(steps1) == 3, "3-part global + 1-part project should take 3 steps, got %d" % len(steps1))
+        check("Not awake yet. Run: memo wake global 2 6" in steps1[0]
+              and "== Global memory:" in steps1[0]
+              and "== Project memory:" not in steps1[0],
+              "3-part step 1 malformed:\n" + steps1[0])
+        check("Not awake yet. Run: memo wake global 3 6" in steps1[1]
+              and "== Global memory:" in steps1[1]
+              and "== Project memory:" not in steps1[1],
+              "3-part step 2 malformed:\n" + steps1[1])
+        check("== Global memory:" in steps1[2] and "== Project memory:" in steps1[2]
+              and "p1-only-fact" in steps1[2],
+              "3-part step 3 did not reach project:\n" + steps1[2])
+        joined1 = "\n".join(steps1)
+        for i in range(6):
+            check(joined1.count("g6-note-%d" % i) == 1, "g6-note-%d count != 1" % i)
+        check(joined1.count("p1-only-fact") == 1
+              and joined1.index("g6-note-5") < joined1.index("p1-only-fact"),
+              "global records must precede project record")
+
+        # 2. Dual pagination: 2-part global + 2-part project (both PART_LINES=2, nap-free)
+        xdg2 = os.path.join(base, "xdg2")
+        g2 = os.path.join(base, "g2")
+        repo2 = make_repo(os.path.join(base, "repo2"), "git@github.com:demo/cont2.git")
+        env2 = dict(HOME=base, XDG_DATA_HOME=xdg2, MEMORY_DIR=g2)
+        bare2 = make_bare_env(base, xdg2, g2)
+        check(invoke(["init"], env2, cwd=repo2).returncode == 0, "init g2 failed")
+        seed_four("--global", env2, repo2, "dg")
+        seed_four("--here", env2, repo2, "dp")
+        check(invoke(["config", "--global", "PART_LINES=2"], env2, cwd=repo2).returncode == 0, "g2 PART_LINES failed")
+        check(invoke(["config", "--here", "PART_LINES=2"], env2, cwd=repo2).returncode == 0, "p2 PART_LINES failed")
+
+        steps2 = follow_wake("memo wake", repo2, bare2)
+        check(len(steps2) == 3, "dual 2-part pagination should take 3 steps, got %d" % len(steps2))
+        check("Not awake yet. Run: memo wake global 2 4" in steps2[0]
+              and "== Project memory:" not in steps2[0],
+              "dual step 1 malformed:\n" + steps2[0])
+        check("== Global memory:" in steps2[1] and "== Project memory:" in steps2[1]
+              and "Not awake yet. Run: memo wake 2 4" in steps2[1],
+              "dual step 2 malformed:\n" + steps2[1])
+        check("== Project memory:" in steps2[2] and "== Global memory:" not in steps2[2],
+              "dual step 3 repeated global memory:\n" + steps2[2])
+        joined2 = "\n".join(steps2)
+        for i in range(4):
+            check(joined2.count("dg-note-%d" % i) == 1, "dg-note-%d count != 1" % i)
+            check(joined2.count("dp-note-%d" % i) == 1, "dp-note-%d count != 1" % i)
+        check(joined2.index("dg-note-3") < joined2.index("dp-note-0"),
+              "dual pagination out of order")
+
+        # 3. Explicit `memo wake --global` stays global-only (nap-free 4-record global)
+        steps_gonly = follow_wake("memo wake --global", repo2, bare2)
+        check(len(steps_gonly) == 2, "explicit --global 2-part should take 2 steps, got %d" % len(steps_gonly))
+        check("Not awake yet. Run: memo --global wake 2 4" in steps_gonly[0],
+              "explicit --global step 1 footer wrong:\n" + steps_gonly[0])
+        joined_gonly = "\n".join(steps_gonly)
+        check("== Project memory:" not in joined_gonly and "dp-note-0" not in joined_gonly,
+              "explicit --global wake leaked project memory:\n" + joined_gonly)
+        for i in range(4):
+            check(joined_gonly.count("dg-note-%d" % i) == 1, "explicit --global dg-note-%d count != 1" % i)
+
+        # 4. Snapshot stability on global continuation: mid-wake note excluded from pinned T=4
+        xdg3 = os.path.join(base, "xdg3")
+        g3 = os.path.join(base, "g3")
+        repo3 = make_repo(os.path.join(base, "repo3"), "git@github.com:demo/cont3.git")
+        env3 = dict(HOME=base, XDG_DATA_HOME=xdg3, MEMORY_DIR=g3)
+        bare3 = make_bare_env(base, xdg3, g3)
+        check(invoke(["init"], env3, cwd=repo3).returncode == 0, "init g3 failed")
+        seed_four("--global", env3, repo3, "sg")
+        check(invoke(["config", "--global", "PART_LINES=2"], env3, cwd=repo3).returncode == 0, "g3 PART_LINES failed")
+        check(invoke(["note", "--here", "sp-only"], env3, cwd=repo3).returncode == 0, "sp-only failed")
+        snap1 = subprocess.run("memo wake", shell=True, cwd=repo3, env=bare3,
+                               capture_output=True, text=True)
+        check(snap1.returncode == 0 and "Not awake yet. Run: memo wake global 2 4" in snap1.stdout,
+              "snapshot step 1 failed:\n" + snap1.stdout + snap1.stderr)
+        check(invoke(["note", "--global", "sg-mid-wake-extra"], env3, cwd=repo3).returncode == 0,
+              "mid-wake note failed")
+        snap2 = subprocess.run("memo wake global 2 4", shell=True, cwd=repo3, env=bare3,
+                               capture_output=True, text=True)
+        check(snap2.returncode == 0
+              and "sg-note-2" in snap2.stdout and "sg-note-3" in snap2.stdout
+              and "sg-mid-wake-extra" not in snap2.stdout
+              and "== Project memory:" in snap2.stdout and "sp-only" in snap2.stdout
+              and snap2.stdout.rstrip().endswith("You are awake."),
+              "snapshot step 2 did not preserve T=4:\n" + snap2.stdout + snap2.stderr)
+
+        # 5. Global blocking compression refusal: bare wake retries with bare `memo wake`;
+        #    explicit `wake --global` retries with `memo --global wake`
+        xdg4 = os.path.join(base, "xdg4")
+        g4 = os.path.join(base, "g4")
+        repo4 = make_repo(os.path.join(base, "repo4"), "git@github.com:demo/cont4.git")
+        env4 = dict(HOME=base, XDG_DATA_HOME=xdg4, MEMORY_DIR=g4)
+        check(invoke(["init"], env4, cwd=repo4).returncode == 0, "init g4 failed")
+        seed_four("--global", env4, repo4, "rg")
+        check(invoke(["note", "--here", "rp-survives"], env4, cwd=repo4).returncode == 0, "rp note failed")
+        check(invoke(["config", "--global", "WAKE_LINES=2"], env4, cwd=repo4).returncode == 0, "g4 WAKE_LINES failed")
+        check(invoke(["forget", "--global", "0-1"], env4, cwd=repo4).returncode == 0, "g4 forget failed")
+
+        gref_bare = invoke(["wake"], env4, cwd=repo4)
+        check(gref_bare.returncode == 1
+              and "memo --global nap 0-1" in gref_bare.stdout
+              and "then run memo wake again." in gref_bare.stdout
+              and "memo --global wake" not in gref_bare.stdout
+              and "== Project memory:" not in gref_bare.stdout,
+              "bare wake global refusal must retry bare `memo wake`:\n" + gref_bare.stdout)
+
+        gref_glob = invoke(["wake", "--global"], env4, cwd=repo4)
+        check(gref_glob.returncode == 1
+              and "memo --global nap 0-1" in gref_glob.stdout
+              and "then run memo --global wake again." in gref_glob.stdout,
+              "explicit wake --global refusal must retry `memo --global wake`:\n" + gref_glob.stdout)
+
+        for pair in ("0-1", "2-3", "0-3"):
+            check(invoke(["nap", "--global", pair, "rebuilt-" + pair], env4, cwd=repo4).returncode == 0,
+                  "rebuild %s failed" % pair)
+        recovered = invoke(["wake"], env4, cwd=repo4)
+        check(recovered.returncode == 0
+              and "== Global memory:" in recovered.stdout
+              and "== Project memory:" in recovered.stdout
+              and "rp-survives" in recovered.stdout
+              and recovered.stdout.rstrip().endswith("You are awake."),
+              "bare wake after global recovery did not wake both:\n" + recovered.stdout + recovered.stderr)
+
+        # 6. Invalid continuation args: exact usage/error text and no project store creation
+        xdg5 = os.path.join(base, "xdg5")
+        repo5 = make_repo(os.path.join(base, "repo5"), "git@github.com:demo/cont5.git")
+        proj5 = os.path.join(xdg5, "optmem", "repo", "demo", "cont5")
+        env5 = dict(HOME=base, XDG_DATA_HOME=xdg5, MEMORY_DIR=g2)
+        for bad in (["wake", "global"], ["wake", "global", "abc"], ["wake", "foo"]):
+            rb = invoke(bad, env5, cwd=repo5)
+            check(rb.returncode == 1 and "usage: memo wake [part [T]]" in rb.stderr,
+                  "invalid args %r wrong error: rc=%d err=%r" % (bad, rb.returncode, rb.stderr))
+            check(not os.path.exists(proj5), "invalid args %r created project store" % (bad,))
+        for oor in (["wake", "global", "99", "4"], ["wake", "global", "2", "99"]):
+            ro = invoke(oor, env5, cwd=repo5)
+            check(ro.returncode == 1 and "Run: memo wake" in ro.stderr and "--global" not in ro.stderr,
+                  "out-of-range %r wrong error: rc=%d err=%r" % (oor, ro.returncode, ro.stderr))
+        rg_bad = invoke(["wake", "--global", "global", "2", "4"], env5, cwd=repo5)
+        check(rg_bad.returncode == 1 and "usage: memo --global wake [part [T]]" in rg_bad.stderr,
+              "wake --global with `global` token wrong error: %r" % rg_bad.stderr)
+
+        # 7. Project continuation suppresses missing-MEMORY_DIR and fresh-user notices,
+        #    and `memo wake global 2 4` with missing MEMORY_DIR warns without creating it
+        xdg6 = os.path.join(base, "xdg6")
+        miss_g = os.path.join(base, "missing-cont-global")
+        repo6 = make_repo(os.path.join(base, "repo6"), "git@github.com:demo/cont6.git")
+        env6 = dict(HOME=base, XDG_DATA_HOME=xdg6, MEMORY_DIR=miss_g)
+        bare6 = make_bare_env(base, xdg6, miss_g)
+        seed_four("--here", env6, repo6, "mp")
+        check(invoke(["config", "--here", "PART_LINES=2"], env6, cwd=repo6).returncode == 0, "mp PART_LINES failed")
+
+        steps_miss = follow_wake("memo wake", repo6, bare6)
+        check(len(steps_miss) == 2, "missing-MEMORY_DIR 2-part project should take 2 steps")
+        check("Warning: MEMORY_DIR (~/missing-cont-global) does not exist; global memory was not loaded." in steps_miss[0]
+              and "do not run `memo init` unasked" in steps_miss[0]
+              and "No global memory yet" not in steps_miss[0]
+              and "To create one, run: memo init" not in steps_miss[0],
+              "missing-MEMORY_DIR step 1 warning wrong:\n" + steps_miss[0])
+        check("Warning: MEMORY_DIR" not in steps_miss[1]
+              and "== Project memory:" in steps_miss[1],
+              "missing-MEMORY_DIR warning repeated on project page 2:\n" + steps_miss[1])
+        check(not os.path.exists(miss_g), "missing-MEMORY_DIR was created")
+
+        # `memo wake global 2 4` when global store is missing
+        check(invoke(["config", "--here", "PART_LINES="], env6, cwd=repo6).returncode == 0, "clear mp PART_LINES failed")
+        mg = invoke(["wake", "global", "2", "4"], env6, cwd=repo6)
+        check(mg.returncode == 0
+              and "Warning: MEMORY_DIR (~/missing-cont-global) does not exist; global memory was not loaded." in mg.stdout
+              and "== Project memory:" in mg.stdout
+              and mg.stdout.rstrip().endswith("You are awake."),
+              "wake global with missing MEMORY_DIR failed:\n" + mg.stdout + mg.stderr)
+        check(not os.path.exists(miss_g), "wake global created missing MEMORY_DIR")
+
+        # Unset MEMORY_DIR (fresh user) with 2-part project: fresh-user notice on page 1 only
+        home7 = os.path.join(base, "home7")
+        xdg7 = os.path.join(base, "xdg7")
+        os.makedirs(home7)
+        repo7 = make_repo(os.path.join(base, "repo7"), "git@github.com:demo/cont7.git")
+        env7 = dict(HOME=home7, XDG_DATA_HOME=xdg7)
+        bare7 = make_bare_env(home7, xdg7, mem_dir=None)
+        seed_four("--here", env7, repo7, "up")
+        check(invoke(["config", "--here", "PART_LINES=2"], env7, cwd=repo7).returncode == 0, "up PART_LINES failed")
+        steps_unset = follow_wake("memo wake", repo7, bare7)
+        check(len(steps_unset) == 2, "unset-MEMORY_DIR 2-part project should take 2 steps")
+        check("No global memory yet" in steps_unset[0]
+              and "To create one, run: memo init" in steps_unset[0],
+              "unset-MEMORY_DIR step 1 missing fresh-user message:\n" + steps_unset[0])
+        check("No global memory yet" not in steps_unset[1]
+              and "== Project memory:" in steps_unset[1],
+              "unset-MEMORY_DIR fresh-user notice repeated on project page 2:\n" + steps_unset[1])
     finally:
         shutil.rmtree(base)
 
@@ -1476,6 +1772,7 @@ test_scope_flag_policy()
 test_exact_flag_tokens()
 test_store_routing()
 test_wake_and_printed_commands()
+test_wake_two_store_continuation()
 test_cli_help()
 
 # A path-local store keyed by a symlink spelling is still on disk after

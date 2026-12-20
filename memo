@@ -681,20 +681,24 @@ def paginate(lines):
     return parts
 
 
-def cmd_wake(d, args, tail=True):
+def cmd_wake(d, args, tail=True, both=False):
     """Read one memory. Returns whether the read finished: a paginated memory
-    is not awake until its last part, and wake_both must not run on ahead."""
+    is not awake until its last part, and wake_both must not run on ahead.
+    When `both` is True (called from wake_both), retry/error orders stay bare
+    `memo wake` and global pagination prints `memo wake global <part> <T>`."""
+    w = CMD if both else wake_cmd()
+    cont = ("%s wake global" % CMD) if (both and SCOPE_GLOBAL) else ("%s wake" % w)
     now = log_len(d)
     k, T = 1, now
     if args:
         if len(args) > 2 or not all(a.isdigit() for a in args):
-            die("usage: %s wake [part [T]]" % wake_cmd())
+            die("usage: %s wake [part [T]]" % w)
         k = int(args[0])
         if len(args) == 2:
             T = int(args[1])
             if T > now:
                 die("T=%d, but the log holds %s. Run: %s wake"
-                    % (T, plural(now, "memory"), wake_cmd()))
+                    % (T, plural(now, "memory"), w))
     # A part is rendered as of T, so a note landing between two parts cannot
     # shift a boundary and drop a line.
     if not T:
@@ -721,7 +725,7 @@ def cmd_wake(d, args, tail=True):
                           "then run %s wake again.\n"
                           % (lo, hi - 1,
                              plural(pending_count(d, T), "compression"),
-                             wake_cmd()))
+                             w))
                     print(nap)
                     sys.exit(1)
                 s = tree_get(d, lo, hi)  # a parallel session may have paid it
@@ -734,7 +738,7 @@ def cmd_wake(d, args, tail=True):
     parts = paginate(lines)
     if not 1 <= k <= len(parts):
         die("No part %d: the memory has %s. Run: %s wake"
-            % (k, plural(len(parts), "part"), wake_cmd()))
+            % (k, plural(len(parts), "part"), w))
     if len(parts) > 1:
         # The count is here so the T in `memo wake 2 296` reads as what it
         # is: the snapshot this document was written from.
@@ -745,7 +749,7 @@ def cmd_wake(d, args, tail=True):
         # This footer is the only instruction that survives every harness's
         # truncation (pi drops the HEAD of a long output), so it has to say
         # both that the read is unfinished and how to continue it.
-        print("Not awake yet. Run: %s wake %d %d" % (wake_cmd(), k + 1, T))
+        print("Not awake yet. Run: %s %d %d" % (cont, k + 1, T))
         return False
     else:
         # always, even for a one-part memory: the contract an agent is given
@@ -761,34 +765,51 @@ def cmd_wake(d, args, tail=True):
 def wake_both(args):
     """What `wake` means with no scope: who you are, then where you are. The
     global memory is read first and briefly -- it is context for the project
-    memory, which is the one this session will actually work in. Paging
-    arguments address the project memory; the global one pages under its own
-    `--global`, and until it has finished there is nothing to page into."""
+    memory, which is the one this session will actually work in. When global
+    paginates, `memo wake global <part> <T>` finishes global and then reads
+    the project memory; `memo wake <part> <T>` resumes project pagination
+    without re-reading global."""
     global ME, SCOPE_GLOBAL
-    base = ME
-    g = global_dir()
-    if os.path.isdir(g):
-        SCOPE_GLOBAL, ME = True, base + " --global"
-        try:
-            config(g)
-            print("== Global memory: what is true in every project ==")
-            done = cmd_wake(g, [], tail=False)
-        finally:
-            SCOPE_GLOBAL, ME = False, base
-        if not done:
-            return
-        print()
+    if args and args[0] == "global":
+        g_args, p_args, read_global = args[1:], [], True
+        if not g_args or len(g_args) > 2 or not all(a.isdigit() for a in g_args):
+            die("usage: %s wake [part [T]]" % CMD)
+    elif args:
+        g_args, p_args, read_global = [], args, False
+        if len(p_args) > 2 or not all(a.isdigit() for a in p_args):
+            die("usage: %s wake [part [T]]" % CMD)
     else:
-        # Not fatal -- this project can still remember. But nothing here will
-        # follow the user anywhere until the global memory exists.
-        print("No global memory yet; only this project will be remembered.\n"
-              "To create one, run: %s init\n" % CMD)
+        g_args, p_args, read_global = [], [], True
+    base = ME
+    if read_global:
+        g = global_dir()
+        if os.path.isdir(g):
+            SCOPE_GLOBAL, ME = True, base + " --global"
+            try:
+                config(g)
+                print("== Global memory: what is true in every project ==")
+                done = cmd_wake(g, g_args, tail=False, both=True)
+            finally:
+                SCOPE_GLOBAL, ME = False, base
+            if not done:
+                return
+            print()
+        elif os.environ.get("MEMORY_DIR"):
+            reason = "is not a directory" if os.path.exists(g) else "does not exist"
+            print("Warning: MEMORY_DIR (%s) %s; global memory was not loaded.\n"
+                  "Tell the user so they can fix MEMORY_DIR (do not run `%s init` unasked).\n"
+                  % (pretty(g), reason, CMD))
+        else:
+            # Not fatal -- this project can still remember. But nothing here will
+            # follow the user anywhere until the global memory exists.
+            print("No global memory yet; only this project will be remembered.\n"
+                  "To create one, run: %s init\n" % CMD)
     ME = base + " --here"
     try:
         d = store()
         config(d)
         print("== Project memory: %s ==" % pretty(d))
-        cmd_wake(d, args)
+        cmd_wake(d, p_args, both=True)
     finally:
         ME = base
 

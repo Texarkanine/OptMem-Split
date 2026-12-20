@@ -8,13 +8,13 @@ There are two kinds of store. The global one lives at `$MEMORY_DIR` when set, el
 
 Every single-store command (`note`, `nap`, `recall`, `zoom`, `forget`, `config`, `import`) requires explicit `--here` or `--global` anywhere in argv; omitting both or passing both fails before touching disk. Bare `wake` reads both memories (global first, then project), `wake --global` reads only the global memory, and `wake --here` is an error. Help (`-h`, `--help` anywhere, or `memo help`) prints usage to stdout and exits before `store()` runs. Only exact `--here`, `--global`, `-h`, and `--help` tokens are treated as flags; all other arguments are positional data (do not replace this with `argparse` prefix/option parsing).
 
-A missing global store (whether at `$MEMORY_DIR` or the default path) is an error for every command except `init`. A project store is created on first write: its name is read off the repo, so there is no typo to guard. Violating that split silently opens a second identity.
+A missing global store (whether at `$MEMORY_DIR` or the default path) is an error for every `--global` command and is never auto-created outside `init`. Bare `wake` still loads project memory when the global store is missing: if `$MEMORY_DIR` is unset it invites `memo init`; if `$MEMORY_DIR` is explicitly set it emits a concise warning naming the folded path without ordering `memo init`. A project store is created on first write: its name is read off the repo, so there is no typo to guard. Violating that split silently opens a second identity.
 
 Records are fixed width. Position is identity. `LOG.txt` and `TREE/` are append-only / rebuildable; never edit them by hand. Parallel sessions serialize on a `.lock` file.
 
 ## Prompt prints runnable commands
 
-Every `Run:` line is an order the agent must be able to execute as printed. The command in those lines is the word `memo`. `ME` carries ` --here` or ` --global` for single-store commands. Printed `wake` commands use `wake_cmd()` (`memo wake` for project scope, `memo --global wake` for global scope) because `wake` never accepts `--here`. Store paths stay folded with `pretty()`.
+Every `Run:` line is an order the agent must be able to execute as printed. The command in those lines is the word `memo`. `ME` carries ` --here` or ` --global` for single-store commands. Printed `wake` commands never carry `--here`: explicit `wake --global` and `zoom` use `wake_cmd()` (`memo wake` for project scope, `memo --global wake` for global scope); inside bare `wake` (`wake_both()`), retry and error orders stay bare `memo wake` (including global blocking compression refusals), global pagination continues via `memo wake global <part> <T>` before reading project memory, and project pagination continues via `memo wake <part> <T>` without repeating global memory. Store paths stay folded with `pretty()`.
 
 ## Origin is the project identity
 
