@@ -27,3 +27,13 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
 * Insights
     - `test_wake_and_printed_commands()` leaves `proj_store/TREE/2` corrupted after `bw_blank` (`test.py:1384`); previously masked because global pagination never reached project
     - Upfront argument validation in `wake_both()` prevents bad `wake` arguments from creating an empty project store before failing
+
+## 2026-12-20 - PREFLIGHT - COMPLETE (FAIL (fixable))
+
+* Work completed
+    - Validated the plan against `memo` (`cmd_wake`, `wake_both`, `store`, `main`, `cmd_forget`) and `test.py` (`check_printed_commands`, `run`, `test_store_routing`, `test_wake_and_printed_commands`); TDD encoding, conventions, and conflict checks pass
+    - `.preflight-status` first line: `FAIL (fixable)`
+* Findings
+    - `proj_store` repair (`forget` + `nap 0-1`) is incomplete: `forget --here 0-1` drops 3 summaries, so pending naps print after `You are awake.` and break the planned `endswith("You are awake.")` assertions; re-nap 0-1, 2-3, 0-3 (and keep new test fixtures nap-free)
+    - Requirement 5 is only partly mapped: no step updates the `memo` docstring usage line for `wake global <part> [T]`, and the `wake_both` validation `usage:` text is unspecified
+    - Advisories: decide the header on global continuation, warning suppression on project continuation, and missing-global behavior for `wake global`; a unified two-store paginated document is an optional alternative design
