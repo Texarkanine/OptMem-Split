@@ -55,3 +55,10 @@ Fix three CodeRabbit review 6401835208 findings in `memo`'s two-store `wake` flo
 * Findings
     - The explicit `wake --global` test asserts the output "ends with `You are awake.`", but the nap-free safeguard covers only project fixtures; a 4-record global store that was never napped prints the trailing `nap` prompt after `You are awake.` (confirmed in a scratch store). Widen the safeguard to "the last store read has no pending naps" (nap the global fixture), or assert `You are awake.` as a line
     - Advisories: any `[part[, T]]` (including `memo wake 1`) now skips global, so decide whether that is intended; and a `follow_wake()` test oracle that runs printed continuation orders until `You are awake.` and checks transcript invariants
+
+## 2026-12-20 - PLAN (REVISION 2) - COMPLETE
+
+* Work completed
+    - Generalized the nap-free fixture safeguard in `tasks.md` to "the last store read in every fixture asserting `endswith("You are awake.")` has 0 pending naps" (explicitly napping the 4-record global fixture in the explicit `wake --global` test)
+    - Recorded `memo wake <part> [T]` project-continuation semantics explicitly and added a `follow_wake()` subprocess loop helper to `test_wake_two_store_continuation()`
+
