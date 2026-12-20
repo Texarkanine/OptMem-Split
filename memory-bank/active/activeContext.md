@@ -1,12 +1,12 @@
 # Active Context
 
 ## Current Task: wake-two-store-continuation
-**Phase:** COMPLEXITY-ANALYSIS - COMPLETE
+**Phase:** PLAN - COMPLETE
 
 ## What Was Done
-- Clarified and confirmed operator intent for PR #7 CodeRabbit review 6401835208 Items 1, 2, and 3 (Item 4 dismissed)
-- Recorded operator constraint for Item 3 warning: concise, efficient, strictly accurate ratchet-style text for waking agents to address or surface to sysadmin/operator without blindly running `memo init`
-- Classified task as Level 2 (Simple Enhancement): single subsystem (`wake` / `wake_both` in `memo` + tests + docs), moderate risk, design decision needed for Item 1 pagination continuation
+- Surveyed `memo` (`cmd_wake`, `wake_both`, `wake_cmd`, `main`), `test.py` (`check_printed_commands`, `test_store_routing`, `test_wake_and_printed_commands`), `README.md`, and `memory-bank/systemPatterns.md`
+- Designed bare `wake` continuation (`memo wake global <part> <T>` -> project, `memo wake <part> <T>` skips repeating global), global blocking refusal retry (`memo wake` inside `wake_both`, `memo --global wake` for explicit `wake --global`), and concise ratchet-style missing `$MEMORY_DIR` warning distinguishing non-existent vs non-directory
+- Completed full Level 2 plan, TDD test plan, challenges, and Pre-Mortem in `memory-bank/active/tasks.md`
 
 ## Next Step
-- Commit complexity-analysis state and load Level 2 Plan phase (`.cursor/skills/shared/niko/references/level2/level2-plan.md`)
+- Commit plan state and spawn Level 2 Preflight subagent (`Run the /niko-preflight skill`)
