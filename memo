@@ -20,7 +20,7 @@ only the global memory. `init` creates the global memory.
 Project memories live under $XDG_DATA_HOME/optmem (default
 ~/.local/share/optmem). The global memory lives in $MEMORY_DIR if set, else
 ~/.optmem/memory.
-See github.com/VictorTaelin/OptMem.
+See github.com/Texarkanine/OptMem.
 """
 
 import datetime
